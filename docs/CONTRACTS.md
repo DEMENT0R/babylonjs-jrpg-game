@@ -65,6 +65,7 @@ DPad/левый стик — движение. Для открытых мода�
 ```ts
 interface LocationDef {
   id: string;                            // "apartment", "square", ...
+  name?: string;                         // подпись в углу при входе (10 с)
   build(ctx: BuildCtx): void;           // меши/коллизии, один раз на вход
   update(ctx: UpdateCtx): void;         // каждый кадр
   exits: ExitDef[];

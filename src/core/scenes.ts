@@ -1,4 +1,4 @@
-import type { AbstractMesh, Mesh, Scene } from "@babylonjs/core";
+import type { AbstractMesh, Scene, TransformNode } from "@babylonjs/core";
 import type {
   BuildCtx,
   ExitDef,
@@ -67,7 +67,7 @@ export interface SceneManagerOptions {
   input: Input;
   content: IContentProvider;
   /** Меш игрока: позицию ведёт менеджер (радиус — для коллизий). */
-  player: { mesh: Mesh; radius: number };
+  player: { mesh: TransformNode; radius: number };
   /** Хук интеграции слайса 4 (isExitOpen); по умолчанию все переходы открыты. */
   isExitOpen?: IsExitOpen;
 }

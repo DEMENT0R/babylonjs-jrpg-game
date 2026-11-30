@@ -1,8 +1,6 @@
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { createCharacterView, heroLook } from "./characters";
 import { createNpcPresenter } from "./npcs";
 import { createContainerPresenter } from "./containers";
 import { loadBundledContent } from "../content/bundled";
@@ -97,13 +95,12 @@ assets.setSlot(store.get().time.slot);
 const camera = new ArcRotateCamera("camera", -Math.PI / 2, 0.9, 17, new Vector3(0, 0, 0), scene);
 scene.activeCamera = camera;
 
-const playerMesh = CreateCapsule("player", { radius: 0.35, height: 1.4 }, scene);
-playerMesh.position.y = 0.7;
-const playerMat = new StandardMaterial("playerMat", scene);
-playerMat.diffuseColor = Color3.FromHexString("#4a7fb5");
-playerMat.specularColor = new Color3(0.05, 0.05, 0.05);
-playerMesh.material = playerMat;
-camera.setTarget(playerMesh);
+const hero = createCharacterView(scene, "player", heroLook(store.get().hero.background), {
+  radius: 0.35,
+  height: 1.4,
+  color: "#4a7fb5",
+});
+camera.setTarget(new Vector3(0, 1, 0));
 
 registerLocation(demoRoom);
 for (const def of allLocations) registerLocation(def);
@@ -114,7 +111,7 @@ const manager = new SceneManager({
   store,
   input,
   content,
-  player: { mesh: playerMesh, radius: 0.4 },
+  player: { mesh: hero.root, radius: 0.4 },
   isExitOpen,
 });
 manager.enter(store.get().location, { x: store.get().pos[0]!, z: store.get().pos[1]! });
@@ -278,6 +275,7 @@ const changelog = createChangelogViewer();
 let lastSlot = store.get().time.slot;
 let lastPhase = store.get().worldPhase;
 let lastLocation = store.get().location;
+let lastBackground = store.get().hero.background;
 store.subscribe((state) => {
   if (state.time.slot !== lastSlot) {
     lastSlot = state.time.slot;
@@ -287,6 +285,10 @@ store.subscribe((state) => {
     lastPhase = state.worldPhase;
     lastLocation = state.location;
     manager.enter(state.location, { x: state.pos[0]!, z: state.pos[1]! });
+  }
+  if (state.hero.background !== lastBackground) {
+    lastBackground = state.hero.background;
+    hero.setLook(heroLook(state.hero.background));
   }
 });
 
@@ -332,6 +334,8 @@ function modalOpen(): boolean {
 
 let encounterCheckedLocation = "";
 let visitCheckedLocation = "";
+let lastPlayerX = store.get().pos[0]!;
+let lastPlayerZ = store.get().pos[1]!;
 
 const gamepad = createGamepadDriver(input, (action) => {
   if (modalOpen()) emitUiAction(action);
@@ -343,6 +347,8 @@ startGameLoop(engine, scene, input, (dt) => {
   touch?.setActive(!modalWasOpen);
   // Кадр, в котором модал закрыли геймпадом, не должен протекать в сцену.
   if (modalWasOpen) {
+    hero.setMotion("idle");
+    hero.tick(dt);
     interactHint.hide();
     return;
   }
@@ -351,6 +357,8 @@ startGameLoop(engine, scene, input, (dt) => {
   npcPresenter.sync(state.location, state.worldPhase);
   containerPresenter.sync(state);
   if (modalOpen()) {
+    hero.setMotion("idle");
+    hero.tick(dt);
     interactHint.hide();
     return;
   }
@@ -382,6 +390,21 @@ startGameLoop(engine, scene, input, (dt) => {
   }
 
   manager.update(dt);
+  // Модель героя: движение по фактической дельте позиции (коллизия блокирует —
+  // анимация не «шагает на месте»); поворот — по направлению шага.
+  const moved = store.get().pos;
+  const dx = moved[0]! - lastPlayerX;
+  const dz = moved[1]! - lastPlayerZ;
+  lastPlayerX = moved[0]!;
+  lastPlayerZ = moved[1]!;
+  const distance = Math.hypot(dx, dz);
+  if (distance > 1e-3 && distance < 1) {
+    hero.setMotion(input.held("run") ? "run" : "walk");
+    hero.face(dx, dz);
+  } else {
+    hero.setMotion("idle");
+  }
+  hero.tick(dt);
 
   // Подпись в фокусе: ровно то, что сработает по confirm — НПС в радиусе
   // разговора (имя из контента), контейнер либо интеракт с label. Иначе скрыть.

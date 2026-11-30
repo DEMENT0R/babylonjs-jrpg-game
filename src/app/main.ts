@@ -36,6 +36,7 @@ import { createTitleScreen } from "../ui/titleScreen";
 import { createDialogBox } from "../ui/dialogBox";
 import { createHud } from "../ui/hud";
 import { createInteractHint } from "../ui/interactHint";
+import { createLocationLabel } from "../ui/locationLabel";
 import { createLootToast } from "../ui/lootToast";
 import { createPauseMenu } from "../ui/menu";
 import { attachTouchControls, prefersTouchControls } from "../ui/touchControls";
@@ -122,6 +123,7 @@ const propPresenter = createPropPresenter(scene);
 propPresenter.preload();
 const containerPresenter = createContainerPresenter(scene, content);
 const lootToast = createLootToast(); // найденное в контейнерах; живёт до перезагрузки
+const locationLabel = createLocationLabel(); // название локации в углу, 10 с
 createHud(store); // живёт до перезагрузки страницы
 const dialog = createDialogBox({ content, store, typeMs: readTextSpeed() });
 
@@ -337,6 +339,7 @@ function modalOpen(): boolean {
 
 let encounterCheckedLocation = "";
 let visitCheckedLocation = "";
+let lastLabeledLocation = "";
 let lastPlayerX = store.get().pos[0]!;
 let lastPlayerZ = store.get().pos[1]!;
 
@@ -357,6 +360,11 @@ startGameLoop(engine, scene, input, (dt) => {
   }
 
   const state = store.get();
+  // Название локации при каждом входе: 10 с, затем плавно скрывается.
+  if (state.location !== lastLabeledLocation) {
+    lastLabeledLocation = state.location;
+    locationLabel.show(getLocation(state.location)?.name ?? state.location);
+  }
   npcPresenter.sync(state.location, state.worldPhase);
   propPresenter.sync(state.location, state.worldPhase);
   containerPresenter.sync(state);

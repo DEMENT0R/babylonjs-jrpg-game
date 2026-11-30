@@ -30,6 +30,7 @@ export function solidsOf(): SolidBox[] {
 
 export const campus: LocationDef = {
   id: "campus",
+  name: "Общага и университет",
   firstVisitText:
     "Общага и университетский корпус — через двор от твоего дома. Студенты заперты на этажах.",
   exits: [

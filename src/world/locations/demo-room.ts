@@ -11,6 +11,7 @@ const H = 3;
 
 export const demoRoom: LocationDef = {
   id: "demo-room",
+  name: "Демо-комната",
   exits: [
     // Демо-выход «в себя же»: доказывает срабатывание триггера и пересборку сцены.
     { to: "demo-room", at: { x: 0, z: -9.2, r: 1 }, spawn: DEMO_SPAWN, label: "Дверь (демо)" },

@@ -134,6 +134,8 @@ export interface UpdateCtx {
 
 export interface LocationDef {
   id: string;
+  /** Название для подписи при входе в локацию (ui/locationLabel.ts). */
+  name?: string;
   build(ctx: BuildCtx): void;
   update(ctx: UpdateCtx): void;
   exits: ExitDef[];

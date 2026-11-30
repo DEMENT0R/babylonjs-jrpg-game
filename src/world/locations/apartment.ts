@@ -32,6 +32,7 @@ export function solidsOf(): SolidBox[] {
 
 export const apartment: LocationDef = {
   id: "apartment",
+  name: "Твоя квартира",
   firstVisitText: "Твоя квартира. Люда из двенадцатой пережидает карантин за твоим столом.",
   exits: [
     {

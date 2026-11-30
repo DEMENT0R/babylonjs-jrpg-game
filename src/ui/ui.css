@@ -5,6 +5,7 @@
 .ui-dialog,
 .ui-interact-hint,
 .ui-loot-toast,
+.ui-location-label,
 .ui-menu {
   --ui-panel: rgba(14, 16, 24, 0.88);
   --ui-panel-solid: #151825;
@@ -153,6 +154,48 @@
 
 .ui-interact-hint__text {
   color: var(--ui-text);
+}
+
+/* ─── Название локации при входе ──────────────────────────────────────── */
+
+/* Белый текст с чёрной обводкой в правом верхнем углу, без плашки.
+   Показывается на 10 с при каждом входе (ui/locationLabel.ts). */
+.ui-location-label {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(20px, env(safe-area-inset-right));
+  z-index: 160;
+  max-width: 46vw;
+  color: #fff;
+  font-family:
+    "Segoe UI",
+    "Roboto",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: clamp(22px, 2.6vw, 36px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-align: right;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  text-shadow:
+    -2px -2px 0 #000,
+    0 -2px 0 #000,
+    2px -2px 0 #000,
+    -2px 0 0 #000,
+    2px 0 0 #000,
+    -2px 2px 0 #000,
+    0 2px 0 #000,
+    2px 2px 0 #000,
+    0 4px 10px rgba(0, 0, 0, 0.55);
+  transition: opacity 220ms ease;
+}
+
+.ui-location-label--open {
+  opacity: 1;
 }
 
 /* ─── Тост найденного лута ─────────────────────────────────────────── */

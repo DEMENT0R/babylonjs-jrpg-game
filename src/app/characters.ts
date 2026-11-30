@@ -4,7 +4,6 @@
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder";
@@ -13,6 +12,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
 import type { BackgroundId } from "../types";
+import { tintMaterials } from "./materialTint";
 
 export type PresetId =
   | "man_suit"
@@ -98,20 +98,6 @@ export interface PlaceholderOptions {
   color: string;
 }
 
-function applyTint(container: AssetContainer, tint: Readonly<Record<string, string>>): void {
-  const done = new Set<unknown>();
-  for (const mesh of container.meshes) {
-    const material = mesh.material;
-    if (!material || done.has(material)) continue;
-    done.add(material);
-    const hex = tint[material.name];
-    if (!hex) continue;
-    const color = Color3.FromHexString(hex).toLinearSpace();
-    if (material instanceof PBRMaterial) material.albedoColor = color;
-    else if (material instanceof StandardMaterial) material.diffuseColor = color;
-  }
-}
-
 function hideProps(container: AssetContainer): void {
   // Suit/Swat несут пистолет в руке; НПС в мирных локациях без него.
   for (const mesh of container.meshes) {
@@ -190,7 +176,7 @@ export function createCharacterView(
         loaded.addAllToScene();
         for (const node of loaded.rootNodes) node.parent = root;
         hideProps(loaded);
-        if (next.tint) applyTint(loaded, next.tint);
+        if (next.tint) tintMaterials(loaded.meshes, next.tint);
         container = loaded;
         startClips();
         placeholderMesh.setEnabled(false);

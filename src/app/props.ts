@@ -3,11 +3,13 @@
 // после загрузки модели они скрываются по именам из world/props.ts.
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
 import type { WorldPhase } from "../types";
 import { propsFor, type PropAssetId } from "../world/props";
+import { tintMaterials } from "./materialTint";
 
 const FILES: Readonly<Record<PropAssetId, string>> = {
   bed_single: "bed_single.glb",
@@ -27,6 +29,10 @@ const FILES: Readonly<Record<PropAssetId, string>> = {
   bench: "bench.glb",
   market_stand: "market_stand.glb",
   sack: "sack.glb",
+  wall_trim: "wall_trim.glb",
+  wall_brick: "wall_brick.glb",
+  door_frame_trim: "door_frame_trim.glb",
+  door_leaf: "door_leaf.glb",
 };
 
 const BASE_URL = `${import.meta.env.BASE_URL}models/props/`;
@@ -81,9 +87,17 @@ export function createPropPresenter(scene: Scene): PropPresenter {
       void containerFor(placement.asset)
         .then((container) => {
           if (disposed || gen !== generation) return;
-          const entries = container.instantiateModelsToScene(undefined, false);
+          const entries = container.instantiateModelsToScene(undefined, !!placement.tint);
           const anchor = new TransformNode(`prop:${placement.asset}`, scene);
           for (const node of entries.rootNodes) node.parent = anchor;
+          if (placement.tint) {
+            const meshes: AbstractMesh[] = [];
+            for (const node of entries.rootNodes) {
+              if (node instanceof AbstractMesh) meshes.push(node);
+              meshes.push(...node.getChildMeshes());
+            }
+            tintMaterials(meshes, placement.tint, { emissive: "black" });
+          }
           anchor.position.set(placement.x, placement.y ?? 0, placement.z);
           anchor.rotation.y = placement.rot ?? 0;
           if (placement.scale && placement.scale !== 1) anchor.scaling.setAll(placement.scale);

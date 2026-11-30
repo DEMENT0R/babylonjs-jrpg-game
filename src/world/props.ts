@@ -1,6 +1,7 @@
 // 3D-пропсы локаций: декларативные точки поверх AABB-мебели.
 // Модели загружает app/props.ts; примитивы-заглушки скрываются по именам.
 import type { WorldPhase } from "../types";
+import { HALF, type DoorSide } from "./layout";
 
 export type PropAssetId =
   | "bed_single"
@@ -19,7 +20,11 @@ export type PropAssetId =
   | "boxes"
   | "bench"
   | "market_stand"
-  | "sack";
+  | "sack"
+  | "wall_trim"
+  | "wall_brick"
+  | "door_frame_trim"
+  | "door_leaf";
 
 export interface PropPlacement {
   asset: PropAssetId;
@@ -31,6 +36,8 @@ export interface PropPlacement {
   y?: number;
   /** Примитивы, которые прячутся после загрузки модели (заглушки на время загрузки/ошибки). */
   hide?: readonly string[];
+  /** sRGB-перекраска клонированных материалов по имени. */
+  tint?: Readonly<Record<string, string>>;
 }
 
 const PI = Math.PI;
@@ -57,8 +64,57 @@ export function propsFor(location: string, phase: WorldPhase): readonly PropPlac
   }
 }
 
+/** Стены: 10 панелей 2×3 м на сторону + дверная модель у выхода.
+ *  Примитивные стены остаются под панелями (fallback и коллизии). */
+function perimeterWalls(
+  style: "trim" | "brick",
+  doors: Partial<Record<DoorSide, string>>,
+  doorTint?: string,
+): PropPlacement[] {
+  const asset: PropAssetId = style === "brick" ? "wall_brick" : "wall_trim";
+  const sides: readonly { side: DoorSide; rot: number }[] = [
+    { side: "north", rot: PI },
+    { side: "south", rot: 0 },
+    { side: "east", rot: -PI / 2 },
+    { side: "west", rot: PI / 2 },
+  ];
+  const props: PropPlacement[] = [];
+  for (const { side, rot } of sides) {
+    for (let i = 0; i < 10; i++) {
+      const offset = -9 + i * 2;
+      const x =
+        side === "east" || side === "west" ? (side === "east" ? 1 : -1) * (HALF - 0.1) : offset;
+      const z =
+        side === "north" || side === "south" ? (side === "north" ? 1 : -1) * (HALF - 0.1) : offset;
+      props.push({ asset, x, z, rot });
+    }
+    const hide = doors[side];
+    if (hide) {
+      const inset = HALF - 0.15;
+      const x = side === "east" ? inset : side === "west" ? -inset : 0;
+      const z = side === "north" ? inset : side === "south" ? -inset : 0;
+      props.push({ asset: "door_frame_trim", x, z, rot, hide: [hide] });
+      const leafInset = HALF - 0.3;
+      const leafX =
+        side === "east" ? leafInset : side === "west" ? -leafInset : side === "north" ? 0.5 : -0.5;
+      const leafZ =
+        side === "north" ? leafInset : side === "south" ? -leafInset : side === "east" ? -0.5 : 0.5;
+      props.push({
+        asset: "door_leaf",
+        x: leafX,
+        z: leafZ,
+        rot,
+        hide: [hide],
+        tint: doorTint ? { MI_Trim_MetalConcrete: doorTint } : undefined,
+      });
+    }
+  }
+  return props;
+}
+
 function apartmentProps(phase: WorldPhase): PropPlacement[] {
   const props: PropPlacement[] = [
+    ...perimeterWalls("trim", { south: "apartment:door" }, "#6a4a32"),
     {
       asset: "bed_single",
       x: -7.5,
@@ -92,6 +148,15 @@ function apartmentProps(phase: WorldPhase): PropPlacement[] {
 
 function campusProps(phase: WorldPhase): PropPlacement[] {
   const props: PropPlacement[] = [
+    ...perimeterWalls(
+      "trim",
+      {
+        north: "campus:door:apartment",
+        west: "campus:door:hospital",
+        east: "campus:door:square",
+      },
+      "#6a4a32",
+    ),
     { asset: "bench", x: -5, z: -8.5, scale: 3, rot: 0, hide: ["campus:bench:1"] },
     { asset: "bench", x: 5, z: -8.5, scale: 3, rot: 0, hide: ["campus:bench:2"] },
     { asset: "table_round", x: 0, z: -3, scale: 1.6, hide: ["campus:table"] },
@@ -112,6 +177,7 @@ function campusProps(phase: WorldPhase): PropPlacement[] {
 
 function hospitalProps(phase: WorldPhase): PropPlacement[] {
   const props: PropPlacement[] = [
+    ...perimeterWalls("trim", { east: "hospital:door:campus" }, "#d8e0e0"),
     { asset: "bed_single", x: -7.5, z: 2, scale: 1.4, hide: ["hospital:bed:1"] },
     { asset: "bed_single", x: -7.5, z: -3, scale: 1.4, hide: ["hospital:bed:2"] },
     { asset: "desk", x: -4.65, z: 6, scale: 1.3, rot: PI, hide: ["hospital:reception"] },
@@ -138,7 +204,9 @@ function hospitalProps(phase: WorldPhase): PropPlacement[] {
 }
 
 function metroProps(phase: WorldPhase): PropPlacement[] {
-  const props: PropPlacement[] = [];
+  const props: PropPlacement[] = [
+    ...perimeterWalls("trim", { north: "metro:door:square" }, "#d8e0e0"),
+  ];
   if (phase >= 2) {
     props.push({ asset: "bed_bunk", x: 8.2, z: 4, scale: 1.2, hide: ["metro:bunk:1"] });
     props.push({ asset: "bed_bunk", x: 8.2, z: -1, scale: 1.2, hide: ["metro:bunk:2"] });
@@ -149,6 +217,7 @@ function metroProps(phase: WorldPhase): PropPlacement[] {
 
 function pharmacyProps(phase: WorldPhase): PropPlacement[] {
   const props: PropPlacement[] = [
+    ...perimeterWalls("trim", { south: "pharmacy:door:square" }, "#d8e0e0"),
     { asset: "desk", x: -2.25, z: 6, scale: 1.2, rot: PI, hide: ["pharmacy:counter"] },
     { asset: "desk", x: -0.75, z: 6, scale: 1.2, rot: PI, hide: ["pharmacy:counter"] },
     { asset: "desk", x: 0.75, z: 6, scale: 1.2, rot: PI, hide: ["pharmacy:counter"] },
@@ -173,7 +242,18 @@ function pharmacyProps(phase: WorldPhase): PropPlacement[] {
 }
 
 function squareProps(phase: WorldPhase): PropPlacement[] {
-  const props: PropPlacement[] = [];
+  const props: PropPlacement[] = [
+    ...perimeterWalls(
+      "brick",
+      {
+        north: "square:door:pharmacy",
+        south: "square:door:metro",
+        east: "square:door:workshop",
+        west: "square:door:campus",
+      },
+      "#6a4a32",
+    ),
+  ];
   const trees: readonly [number, number][] = [
     [-7.5, 7.5],
     [7.5, 7.5],
@@ -208,6 +288,7 @@ function squareProps(phase: WorldPhase): PropPlacement[] {
 
 function workshopProps(phase: WorldPhase): PropPlacement[] {
   const props: PropPlacement[] = [
+    ...perimeterWalls("brick", { west: "workshop:door:square" }, "#6a4a32"),
     { asset: "desk", x: 5.5, z: 0, scale: 1.8, rot: 0, hide: ["workshop:workbench"] },
     { asset: "shelf", x: 9.2, z: 4, rot: -PI / 2, hide: ["workshop:shelf"] },
     { asset: "shelf", x: 9.2, z: 6, rot: -PI / 2, hide: ["workshop:shelf"] },

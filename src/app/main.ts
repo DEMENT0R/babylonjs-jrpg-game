@@ -2,6 +2,7 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { createCharacterView, heroLook } from "./characters";
 import { createNpcPresenter } from "./npcs";
+import { createPropPresenter } from "./props";
 import { createContainerPresenter } from "./containers";
 import { loadBundledContent } from "../content/bundled";
 import type { Effect, Encounter } from "../content/types";
@@ -117,6 +118,8 @@ const manager = new SceneManager({
 manager.enter(store.get().location, { x: store.get().pos[0]!, z: store.get().pos[1]! });
 
 const npcPresenter = createNpcPresenter(scene, content);
+const propPresenter = createPropPresenter(scene);
+propPresenter.preload();
 const containerPresenter = createContainerPresenter(scene, content);
 const lootToast = createLootToast(); // найденное в контейнерах; живёт до перезагрузки
 createHud(store); // живёт до перезагрузки страницы
@@ -355,6 +358,7 @@ startGameLoop(engine, scene, input, (dt) => {
 
   const state = store.get();
   npcPresenter.sync(state.location, state.worldPhase);
+  propPresenter.sync(state.location, state.worldPhase);
   containerPresenter.sync(state);
   if (modalOpen()) {
     hero.setMotion("idle");

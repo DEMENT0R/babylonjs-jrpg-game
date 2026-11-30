@@ -31,3 +31,14 @@ Survival, Toon Shooter, Medieval Village).
 | `sack.glb`           | `qt:toonshootergamekit.SackTrench_Small`     |
 
 Credit line: `Location props — Quaternius, CC0 1.0, via 3D Valley`.
+
+## Стены и двери (Downtown City MegaKit)
+
+- `wall_trim.glb` — `qt:downtowncitymegakit.Trim_Plain_3`
+- `wall_brick.glb` — `qt:downtowncitymegakit.Brick_InteriorWall_3`
+- `door_frame_trim.glb` — `qt:downtowncitymegakit.DoorFrame_Trim`
+- `door_leaf.glb` — `qt:downtowncitymegakit.Door_1`
+
+Источник: **Quaternius — Downtown City MegaKit**, CC0 1.0, via 3D Valley.
+Текстуры панелей/рамок уменьшены до 256 px (`gltf-transform`), чтобы не тянуть
+2k-атласы в веб-сборку.

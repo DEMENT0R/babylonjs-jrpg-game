@@ -3,6 +3,7 @@
 import type { AllyFighter, CombatAction, CombatActionId, CombatState } from "../systems/combat";
 import { availableActions, availableItems } from "../systems/combat";
 import { onUiAction } from "../core/uiActions";
+import "./battleScreen.css";
 
 export interface BattleScreenOptions {
   onAction(action: CombatAction): void;
@@ -30,154 +31,135 @@ const OUTCOME_LABELS: Record<Exclude<CombatState["outcome"], "ongoing">, string>
   fled: "Бой прерван",
 };
 
-function createBar(): HTMLDivElement {
-  const bar = document.createElement("div");
-  bar.style.height = "10px";
-  bar.style.background = "#2a3242";
-  bar.style.borderRadius = "5px";
-  bar.style.overflow = "hidden";
-  return bar;
+const ACTIVE_CLASS = "ui-battle-active";
+
+interface BarParts {
+  bar: HTMLDivElement;
+  fill: HTMLDivElement;
 }
 
-function createFill(): HTMLDivElement {
+function createBar(kind: string): BarParts {
+  const bar = document.createElement("div");
+  bar.className = `ui-battle__bar ui-battle__bar--${kind}`;
   const fill = document.createElement("div");
-  fill.style.height = "100%";
-  fill.style.width = "100%";
-  fill.style.background = "#c0554f";
-  fill.style.transition = "width 0.15s ease-out";
-  return fill;
+  fill.className = "ui-battle__fill";
+  bar.append(fill);
+  return { bar, fill };
+}
+
+function percent(fighter: { hp: number; maxHp: number }): string {
+  const ratio = fighter.maxHp > 0 ? Math.max(0, fighter.hp) / fighter.maxHp : 0;
+  return `${Math.round(Math.min(1, ratio) * 100)}%`;
 }
 
 export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions): BattleScreen {
   const root = document.createElement("div");
-  root.className = "battle-screen";
-  Object.assign(root.style, {
-    position: "fixed",
-    inset: "0",
-    display: "none",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "rgba(8, 11, 16, 0.78)",
-    zIndex: "1000",
-    fontFamily: "system-ui, sans-serif",
-    color: "#e6ebf2",
-  } satisfies Partial<CSSStyleDeclaration>);
+  root.className = "ui-battle";
+  root.hidden = true;
+  root.setAttribute("role", "dialog");
+  root.setAttribute("aria-label", "Бой");
 
-  const panel = document.createElement("div");
-  Object.assign(panel.style, {
-    width: "min(560px, 92vw)",
-    maxHeight: "90vh",
-    overflowY: "auto",
-    boxSizing: "border-box",
-    padding: "16px",
-    background: "#141a24",
-    border: "1px solid #35415a",
-    borderRadius: "10px",
-    boxShadow: "0 12px 40px rgba(0, 0, 0, 0.5)",
-  } satisfies Partial<CSSStyleDeclaration>);
+  // Верх: имя и HP врага — компактно у его позиции, центр/верх сцены не закрыт.
+  const enemyPanel = document.createElement("div");
+  enemyPanel.className = "ui-battle__enemy";
+  const enemyName = document.createElement("span");
+  enemyName.className = "ui-battle__enemy-name";
+  const enemyValue = document.createElement("span");
+  enemyValue.className = "ui-battle__value";
+  const enemyHead = document.createElement("div");
+  enemyHead.className = "ui-battle__fighter-head";
+  enemyHead.append(enemyName, enemyValue);
+  const enemyBar = createBar("enemy");
+  enemyPanel.append(enemyHead, enemyBar.bar);
 
-  const title = document.createElement("h2");
-  Object.assign(title.style, {
-    margin: "0 0 12px",
-    fontSize: "18px",
-    fontWeight: "600",
-  } satisfies Partial<CSSStyleDeclaration>);
+  // Низ: полоса на всю ширину — партия слева, лог/тикер в центре, действия справа.
+  const dock = document.createElement("div");
+  dock.className = "ui-battle__dock";
 
-  const enemyRow = document.createElement("div");
-  enemyRow.style.marginBottom = "10px";
-  const enemyName = document.createElement("div");
-  enemyName.style.fontSize = "14px";
-  const enemyBar = createBar();
-  const enemyFill = createFill();
-  enemyBar.appendChild(enemyFill);
-  enemyRow.append(enemyName, enemyBar);
-
+  const party = document.createElement("div");
+  party.className = "ui-battle__party";
   const heroRow = document.createElement("div");
+  heroRow.className = "ui-battle__fighter ui-battle__fighter--hero";
+  const heroName = document.createElement("span");
+  heroName.className = "ui-battle__fighter-name";
+  const heroValue = document.createElement("span");
+  heroValue.className = "ui-battle__value";
+  const heroHead = document.createElement("div");
+  heroHead.className = "ui-battle__fighter-head";
+  heroHead.append(heroName, heroValue);
+  const heroBar = createBar("hero");
+  heroRow.append(heroHead, heroBar.bar);
   const alliesRow = document.createElement("div");
-  alliesRow.style.marginBottom = "10px";
-  alliesRow.style.display = "none";
+  alliesRow.className = "ui-battle__allies";
+  party.append(heroRow, alliesRow);
 
-  heroRow.style.marginBottom = "12px";
-  const heroName = document.createElement("div");
-  heroName.style.fontSize = "14px";
-  const heroBar = createBar();
-  const heroFill = createFill();
-  heroFill.style.background = "#4f8ac0";
-  heroBar.appendChild(heroFill);
-  heroRow.append(heroName, heroBar);
+  const feed = document.createElement("div");
+  feed.className = "ui-battle__feed";
+  const ticker = document.createElement("button");
+  ticker.type = "button";
+  ticker.className = "ui-battle__ticker";
+  ticker.setAttribute("aria-expanded", "false");
+  ticker.title = "Развернуть журнал боя";
+  const tickerText = document.createElement("span");
+  tickerText.className = "ui-battle__ticker-text";
+  const tickerBadge = document.createElement("span");
+  tickerBadge.className = "ui-battle__ticker-badge";
+  tickerBadge.textContent = "журнал · Tab";
+  ticker.append(tickerText, tickerBadge);
+  const journal = document.createElement("div");
+  journal.className = "ui-battle__journal";
+  journal.hidden = true;
+  feed.append(ticker, journal);
 
-  const log = document.createElement("div");
-  Object.assign(log.style, {
-    margin: "0 0 12px",
-    padding: "8px",
-    maxHeight: "140px",
-    overflowY: "auto",
-    background: "#0d1118",
-    border: "1px solid #263044",
-    borderRadius: "6px",
-    fontSize: "13px",
-    lineHeight: "1.45",
-    whiteSpace: "pre-wrap",
-  } satisfies Partial<CSSStyleDeclaration>);
-
+  const controls = document.createElement("div");
+  controls.className = "ui-battle__controls";
   const actions = document.createElement("div");
-  Object.assign(actions.style, {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "8px",
-  } satisfies Partial<CSSStyleDeclaration>);
+  actions.className = "ui-battle__actions";
 
   const hint = document.createElement("div");
-  Object.assign(hint.style, {
-    marginTop: "10px",
-    color: "#8d94a8",
-    fontSize: "11px",
-    textAlign: "right",
-  } satisfies Partial<CSSStyleDeclaration>);
-  hint.textContent = "←/→ — выбор · Enter/A — действие · тап по кнопке";
+  hint.className = "ui-battle__hint";
+  hint.textContent = "←/→ — выбор · Enter/A — действие · Tab — журнал";
 
   const result = document.createElement("div");
-  Object.assign(result.style, {
-    display: "none",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "12px",
-  } satisfies Partial<CSSStyleDeclaration>);
-
+  result.className = "ui-battle__result";
+  result.hidden = true;
   const resultText = document.createElement("span");
-  resultText.style.fontSize = "15px";
-
+  resultText.className = "ui-battle__result-text";
   const closeButton = document.createElement("button");
   closeButton.type = "button";
+  closeButton.className = "ui-battle__button ui-battle__button--continue";
   closeButton.textContent = "Продолжить";
-  Object.assign(closeButton.style, {
-    padding: "8px 14px",
-    background: "#2f6b4f",
-    color: "#e6ebf2",
-    border: "1px solid #3f8a68",
-    borderRadius: "6px",
-    cursor: "pointer",
-    fontSize: "14px",
-  } satisfies Partial<CSSStyleDeclaration>);
   closeButton.addEventListener("click", () => opts.onClose());
   result.append(resultText, closeButton);
+  controls.append(actions, hint, result);
 
-  panel.append(title, enemyRow, alliesRow, heroRow, log, actions, hint, result);
-  root.appendChild(panel);
+  dock.append(party, feed, controls);
+  root.append(enemyPanel, dock);
   host.appendChild(root);
 
   let visible = false;
   let ongoing = false;
   let itemMode = false;
+  let journalOpen = false;
   let current: CombatState | null = null;
   let selected = 0;
   let actionButtons: HTMLButtonElement[] = [];
 
+  function setJournal(open: boolean): void {
+    journalOpen = open;
+    journal.hidden = !open;
+    ticker.setAttribute("aria-expanded", String(open));
+  }
+
+  function toggleJournal(): void {
+    setJournal(!journalOpen);
+  }
+
+  ticker.addEventListener("click", toggleJournal);
+
   const highlight = (): void => {
     actionButtons.forEach((button, index) => {
-      const active = index === selected;
-      button.style.borderColor = active ? "#d7b36a" : "#3a4d70";
-      button.style.background = active ? "#2d3b55" : "#22304a";
+      button.classList.toggle("ui-battle__button--active", index === selected);
     });
   };
 
@@ -200,6 +182,10 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat) return;
+    if (event.code === "Tab") {
+      toggleJournal();
+      return;
+    }
     const confirm = event.code === "Enter" || event.code === "Space" || event.code === "KeyE";
     if (!ongoing) {
       if (confirm || event.code === "Escape") opts.onClose();
@@ -234,56 +220,59 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
 
   function updateFighter(
     nameEl: HTMLElement,
+    valueEl: HTMLElement,
     fill: HTMLElement,
     fighter: CombatState["hero"],
   ): void {
-    nameEl.textContent = `${fighter.name}: ${fighter.hp}/${fighter.maxHp} HP`;
-    const ratio = fighter.maxHp > 0 ? Math.max(0, fighter.hp) / fighter.maxHp : 0;
-    fill.style.width = `${Math.round(ratio * 100)}%`;
+    nameEl.textContent = fighter.name;
+    valueEl.textContent = `${fighter.hp}/${fighter.maxHp} HP`;
+    fill.style.width = percent(fighter);
   }
 
   function renderAlly(ally: AllyFighter): HTMLDivElement {
     const row = document.createElement("div");
-    row.style.fontSize = "13px";
-    const bar = createBar();
-    const fill = createFill();
-    fill.style.background = "#6a9f7f";
-    bar.appendChild(fill);
-    updateAlly(row, ally, fill);
-    row.append(bar);
+    row.className = "ui-battle__fighter ui-battle__fighter--ally";
+    const head = document.createElement("div");
+    head.className = "ui-battle__fighter-head";
+    const name = document.createElement("span");
+    name.className = "ui-battle__fighter-name";
+    name.textContent = ally.name;
+    const value = document.createElement("span");
+    value.className = "ui-battle__value";
+    value.textContent = `${ally.hp}/${ally.maxHp} HP`;
+    const bar = createBar("ally");
+    bar.fill.style.width = percent(ally);
+    head.append(name, value);
+    row.append(head, bar.bar);
     return row;
-  }
-
-  function updateAlly(row: HTMLDivElement, ally: AllyFighter, fill: HTMLElement): void {
-    row.textContent = `${ally.name}: ${ally.hp}/${ally.maxHp} HP`;
-    const ratio = ally.maxHp > 0 ? Math.max(0, ally.hp) / ally.maxHp : 0;
-    fill.style.width = `${Math.round(ratio * 100)}%`;
   }
 
   function renderAllies(allies: AllyFighter[]): void {
     alliesRow.replaceChildren(...allies.map(renderAlly));
-    alliesRow.style.display = allies.length > 0 ? "block" : "none";
+    alliesRow.hidden = allies.length === 0;
   }
 
   function render(state: CombatState): void {
-    title.textContent = `Бой: ${state.hero.name} против ${state.enemy.name}`;
-    updateFighter(enemyName, enemyFill, state.enemy);
-    updateFighter(heroName, heroFill, state.hero);
+    updateFighter(enemyName, enemyValue, enemyBar.fill, state.enemy);
+    updateFighter(heroName, heroValue, heroBar.fill, state.hero);
     renderAllies(state.allies);
 
-    log.textContent = state.log.join("\n");
-    log.scrollTop = log.scrollHeight;
+    const latest = state.log[state.log.length - 1] ?? "";
+    tickerText.textContent = latest;
+    journal.textContent = state.log.join("\n");
+    journal.scrollTop = journal.scrollHeight;
 
     current = state;
     const outcome = state.outcome;
     ongoing = outcome === "ongoing";
-    hint.style.display = ongoing ? "block" : "none";
+    hint.hidden = outcome !== "ongoing";
     if (outcome === "ongoing") {
-      result.style.display = "none";
+      result.hidden = true;
+      actions.hidden = false;
       renderActions(state);
     } else {
-      actions.style.display = "none";
-      result.style.display = "flex";
+      actions.hidden = true;
+      result.hidden = false;
       resultText.textContent = OUTCOME_LABELS[outcome];
     }
   }
@@ -291,16 +280,8 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
   function button(label: string, onClick: () => void): HTMLButtonElement {
     const element = document.createElement("button");
     element.type = "button";
+    element.className = "ui-battle__button";
     element.textContent = label;
-    Object.assign(element.style, {
-      padding: "8px 14px",
-      background: "#22304a",
-      color: "#e6ebf2",
-      border: "1px solid #3a4d70",
-      borderRadius: "6px",
-      cursor: "pointer",
-      fontSize: "14px",
-    } satisfies Partial<CSSStyleDeclaration>);
     element.addEventListener("click", onClick);
     return element;
   }
@@ -308,7 +289,7 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
   /** Основной ряд: базовые действия + «Предмет», если есть что использовать. */
   function renderActions(state: CombatState): void {
     itemMode = false;
-    actions.style.display = "flex";
+    actions.hidden = false;
     actions.replaceChildren();
     actionButtons = [];
     selected = 0;
@@ -357,16 +338,20 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
     render,
     show(): void {
       visible = true;
-      root.style.display = "flex";
+      setJournal(false);
+      root.hidden = false;
+      document.documentElement.classList.add(ACTIVE_CLASS);
     },
     hide(): void {
       visible = false;
-      root.style.display = "none";
+      root.hidden = true;
+      document.documentElement.classList.remove(ACTIVE_CLASS);
     },
     dispose(): void {
       visible = false;
       offUiAction();
       window.removeEventListener("keydown", onKeyDown, true);
+      document.documentElement.classList.remove(ACTIVE_CLASS);
       root.remove();
     },
   };

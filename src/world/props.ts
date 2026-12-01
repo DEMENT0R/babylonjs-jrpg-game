@@ -92,15 +92,18 @@ function perimeterWalls(
     }
     const hide = doors[side];
     if (hide) {
-      const inset = HALF - 0.15;
+      // Рама и полотно стоят перед панелями стены, иначе панели перекрывают
+      // дверь и она выглядит плоским чёрным пятном.
+      const inset = HALF - 0.3;
       const x = side === "east" ? inset : side === "west" ? -inset : 0;
       const z = side === "north" ? inset : side === "south" ? -inset : 0;
       props.push({ asset: "door_frame_trim", x, z, rot, hide: [hide] });
-      const leafInset = HALF - 0.3;
-      const leafX =
-        side === "east" ? leafInset : side === "west" ? -leafInset : side === "north" ? 0.5 : -0.5;
-      const leafZ =
-        side === "north" ? leafInset : side === "south" ? -leafInset : side === "east" ? -0.5 : 0.5;
+      // Полотно уже отцентровано в GLB: смещать его вдоль стены нельзя,
+      // иначе дверь уезжает вбок из проёма. Внутрь — минимально, чтобы
+      // на косых стенах полотно не уезжало вбок параллаксом.
+      const leafInset = HALF - 0.35;
+      const leafX = side === "east" ? leafInset : side === "west" ? -leafInset : 0;
+      const leafZ = side === "north" ? leafInset : side === "south" ? -leafInset : 0;
       props.push({
         asset: "door_leaf",
         x: leafX,

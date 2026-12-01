@@ -156,11 +156,14 @@ describe("SceneManager: смена локации", () => {
 
   it("enter строит локацию; выход переключает и сносит меши прошлой", () => {
     const { manager, store, meshA, meshB, playerMesh, scene } = setup("mgr-a1", "mgr-b1");
-    manager.enter("mgr-a1");
+    manager.enter("mgr-a1", { x: 5, z: 5 }); // спавн вне триггера выхода
     expect(manager.currentId).toBe("mgr-a1");
     expect(scene.meshes).toContain(meshA);
 
-    manager.update(0.5); // сжигаем grace перехода
+    manager.update(0.016); // вышли из зоны — выход разблокирован
+    store.update((draft) => {
+      draft.pos = [0, 0];
+    });
     manager.update(0.016); // игрок в круге выхода → переход
     expect(manager.currentId).toBe("mgr-b1");
     expect(meshA.dispose).toHaveBeenCalled();
@@ -172,11 +175,33 @@ describe("SceneManager: смена локации", () => {
   });
 
   it("закрытый isExitOpen не пропускает через выход", () => {
-    const { manager } = setup("mgr-a2", "mgr-b2", () => false);
-    manager.enter("mgr-a2");
-    manager.update(0.5);
+    const { manager, store } = setup("mgr-a2", "mgr-b2", () => false);
+    manager.enter("mgr-a2", { x: 5, z: 5 });
+    manager.update(0.016);
+    store.update((draft) => {
+      draft.pos = [0, 0];
+    });
     manager.update(0.016);
     expect(manager.currentId).toBe("mgr-a2");
+  });
+
+  it("после входа выход не срабатывает, пока игрок не выйдет из его зоны", () => {
+    const { manager, store } = setup("mgr-lock-a", "mgr-lock-b");
+    manager.enter("mgr-lock-a"); // спавн 0,0 — внутри триггера выхода
+    for (let i = 0; i < 60; i++) manager.update(1 / 60);
+    expect(manager.currentId).toBe("mgr-lock-a");
+
+    store.update((draft) => {
+      draft.pos = [5, 5]; // вышли из зоны — замок снят
+    });
+    manager.update(1 / 60);
+    expect(manager.currentId).toBe("mgr-lock-a");
+
+    store.update((draft) => {
+      draft.pos = [0, 0]; // снова коснулись двери
+    });
+    manager.update(1 / 60);
+    expect(manager.currentId).toBe("mgr-lock-b");
   });
 
   it("неизвестная локация — ошибка", () => {

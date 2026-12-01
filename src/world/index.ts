@@ -63,8 +63,9 @@ export function isExitOpen(from: string, to: string, phase: WorldPhase): boolean
 }
 
 /**
- * Точка прибытия быстрого перемещения (карта в меню паузы): вход у стены,
- * гарантированно вне мебели и стен (tests/world/arrival.test.ts). Южный вход
+ * Точка прибытия быстрого перемещения (карта в меню паузы): 2.4 м от стены,
+ * гарантированно вне мебели, стен и триггеров выходов (tests/world/arrival.test.ts,
+ * exits.test.ts). Южный вход
  * занят стойкой регистратуры в больнице и платформой метро — там восточный.
  */
 export const ARRIVAL: Readonly<Record<string, { x: number; z: number; yaw: number }>> = {

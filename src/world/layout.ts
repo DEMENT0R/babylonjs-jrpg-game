@@ -15,9 +15,12 @@ export const WALL_T = 0.5; // толщина стен
 export const WALL_H = 3; // высота стен
 export const CLEARANCE = 0.5; // минимальный запас спавна/триггера от стен (м)
 
+/** Насколько далеко от стены появляется вошедший: заведомо вне триггера выхода. */
+export const ENTRY_INSET = 2.4;
+
 export type DoorSide = "north" | "south" | "east" | "west";
 
-/** Точки-триггеры выходов у середины каждой стены. */
+/** Точки дверей у середины стен (1 м внутрь): меши/таблички, не триггеры. */
 export const DOOR: Record<DoorSide, { x: number; z: number }> = {
   north: { x: 0, z: HALF - 1 },
   south: { x: 0, z: -HALF + 1 },
@@ -25,16 +28,28 @@ export const DOOR: Record<DoorSide, { x: number; z: number }> = {
   west: { x: -HALF + 1, z: 0 },
 };
 
-/** Точка появления в комнате, вошедшей через дверь со стороны side (лицом внутрь). */
+/** Точка появления в комнате, вошедшей через дверь со стороны side (лицом внутрь).
+ *  Отступ 2.4 м: дальше любого триггера выхода, иначе игрок мгновенно возвращается. */
 export const ENTRY: Record<DoorSide, { x: number; z: number; yaw: number }> = {
-  north: { x: 0, z: HALF - 1.8, yaw: Math.PI },
-  south: { x: 0, z: -HALF + 1.8, yaw: 0 },
-  east: { x: HALF - 1.8, z: 0, yaw: -Math.PI / 2 },
-  west: { x: -HALF + 1.8, z: 0, yaw: Math.PI / 2 },
+  north: { x: 0, z: HALF - ENTRY_INSET, yaw: Math.PI },
+  south: { x: 0, z: -HALF + ENTRY_INSET, yaw: 0 },
+  east: { x: HALF - ENTRY_INSET, z: 0, yaw: -Math.PI / 2 },
+  west: { x: -HALF + ENTRY_INSET, z: 0, yaw: Math.PI / 2 },
 };
 
-export function doorTrigger(side: DoorSide, r = 1): { x: number; z: number; r: number } {
-  return { ...DOOR[side], r };
+/** Триггер выхода — почти вплотную к двери: пройти рядом нельзя, нужно подойти.
+ *  Центр в 0.6 м от стены, радиус 0.5; игрок с радиусом 0.35 у стены внутри. */
+const DOOR_TRIGGER_INSET = 0.6;
+export function doorTrigger(side: DoorSide, r = 0.5): { x: number; z: number; r: number } {
+  const x =
+    side === "east" ? HALF - DOOR_TRIGGER_INSET : side === "west" ? -HALF + DOOR_TRIGGER_INSET : 0;
+  const z =
+    side === "north"
+      ? HALF - DOOR_TRIGGER_INSET
+      : side === "south"
+        ? -HALF + DOOR_TRIGGER_INSET
+        : 0;
+  return { x, z, r };
 }
 
 export function entry(side: DoorSide): { x: number; z: number; yaw: number } {

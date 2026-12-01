@@ -56,7 +56,6 @@ export function findInteract(
 export type IsExitOpen = (from: string, to: string, worldPhase: WorldPhase) => boolean;
 
 const DEFAULT_SPAWN: { x: number; z: number; yaw?: number } = { x: 0, z: 0 };
-const EXIT_GRACE_SECONDS = 0.5;
 const WALK_SPEED = 3.2;
 const RUN_SPEED = 6;
 
@@ -77,7 +76,8 @@ export class SceneManager {
   private def: LocationDef | null = null;
   private builtMeshes: AbstractMesh[] = [];
   private solids: SolidField = createSolidRegistry();
-  private exitGrace = 0;
+  /** После входа выходы не срабатывают, пока игрок не выйдет из их зон. */
+  private exitLocked = false;
 
   constructor(private readonly o: SceneManagerOptions) {}
 
@@ -107,7 +107,7 @@ export class SceneManager {
       draft.pos = [s.x, s.z];
     });
     this.syncPlayer(s.x, s.z, s.yaw);
-    this.exitGrace = EXIT_GRACE_SECONDS;
+    this.exitLocked = true;
   }
 
   /** Один кадр: движение игрока (input poll → canMove) → update локации → интеракции → выходы. */
@@ -123,7 +123,7 @@ export class SceneManager {
     };
     this.def.update(uctx);
     this.checkInteracts(uctx);
-    this.checkExit(dt);
+    this.checkExit();
   }
 
   private movePlayer(dt: number): void {
@@ -156,14 +156,16 @@ export class SceneManager {
     return this.def ? findInteract(this.def.interacts, x, z) : undefined;
   }
 
-  private checkExit(dt: number): void {
-    if (this.exitGrace > 0) {
-      this.exitGrace -= dt;
-      return;
-    }
+  private checkExit(): void {
     if (!this.def) return;
     const state = this.o.store.get();
     const exit = findExit(this.def.exits, state.pos[0]!, state.pos[1]!);
+    // Вход не должен сразу отправлять обратно: ждём, пока игрок покинет все
+    // триггеры (спавн теперь далеко от двери, но это страхует сейвы/быстрый переход).
+    if (this.exitLocked) {
+      if (exit) return;
+      this.exitLocked = false;
+    }
     if (!exit) return;
     const open = this.o.isExitOpen?.(this.def.id, exit.to, state.worldPhase) ?? true;
     if (open) this.enter(exit.to, exit.spawn);

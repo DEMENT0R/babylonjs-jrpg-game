@@ -75,10 +75,12 @@ interface LocationDef {
 }
 interface ExitDef {
   to: string;                           // id целевой локации
-  at: { x: number; z: number; r: number };   // точка-триггер в этой локации
-  spawn: { x: number; z: number; yaw?: number }; // где появиться в целевой
+  at: { x: number; z: number; r: number };   // триггер у двери (0.6 м от стены, r=0.5)
+  spawn: { x: number; z: number; yaw?: number }; // 2.4 м от стены, вне триггеров цели
   label: string;
 }
+// После входа выходы заблокированы, пока игрок не покинет все их зоны:
+// спавн не должен сразу отправлять обратно (переходы без мелькания).
 interface InteractDef { at: { x: number; z: number; r: number }; label?: string;
                        onConfirm(ctx: UpdateCtx): void } // label — подпись для подсказки в фокусе (E), опционально
 interface BuildCtx  { scene: Scene; worldPhase: number; assets: PhasedAssets; solids: SolidRegistry }

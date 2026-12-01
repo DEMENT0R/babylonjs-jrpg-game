@@ -94,7 +94,18 @@ const assets = createPhasedAssets(scene);
 const store = createStore<GameState>(newGameForBackground(content, "intern"));
 assets.setSlot(store.get().time.slot);
 
-const camera = new ArcRotateCamera("camera", -Math.PI / 2, 0.9, 17, new Vector3(0, 0, 0), scene);
+// Кадр комнаты целиком: ближняя (южная) стена с дверью не уходит под низ экрана,
+// дальняя стена и боковые двери остаются в поле зрения. Числа подобраны под
+// комнату 20×20 и типичный ландшафтный аспект; игрок остаётся читаемого размера.
+const camera = new ArcRotateCamera(
+  "camera",
+  -Math.PI / 2,
+  1.05,
+  21,
+  new Vector3(0, 1, -1.6),
+  scene,
+);
+camera.fov = 0.9;
 scene.activeCamera = camera;
 
 const hero = createCharacterView(scene, "player", heroLook(store.get().hero.background), {
@@ -102,7 +113,6 @@ const hero = createCharacterView(scene, "player", heroLook(store.get().hero.back
   height: 1.4,
   color: "#4a7fb5",
 });
-camera.setTarget(new Vector3(0, 1, 0));
 
 registerLocation(demoRoom);
 for (const def of allLocations) registerLocation(def);

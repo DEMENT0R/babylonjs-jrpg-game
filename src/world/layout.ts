@@ -70,12 +70,28 @@ export function floorMesh(ctx: BuildCtx, name: string): Mesh {
   return m;
 }
 
-/** Визуальные стены — ровно над боксами perimeterSolids(). */
-export function wallMeshes(ctx: BuildCtx, prefix: string): void {
+/** Визуальные стены — ровно над боксами perimeterSolids().
+ *  Южная стена ближняя к камере: вместо неё низкий парапет (с проёмом под
+ *  дверь), иначе она закрывает низ комнаты и южный выход. Коллизия полная. */
+export function wallMeshes(ctx: BuildCtx, prefix: string, southDoor = false): void {
   const material = mat(ctx, "wall");
-  for (const s of perimeterSolids()) {
+  const southZ = -HALF - WALL_T / 2;
+  const lowH = 0.55;
+  for (const [index, s] of perimeterSolids().entries()) {
+    if (index === 1) continue;
     const m = CreateBox(`${prefix}:wall`, { width: s.w, depth: s.d, height: WALL_H }, ctx.scene);
     m.position.set(s.x, WALL_H / 2, s.z);
+    m.material = material;
+  }
+  const lowParts = southDoor ? [-5.5, 5.5] : [0];
+  const lowW = southDoor ? 9 : 2 * HALF;
+  for (const x of lowParts) {
+    const m = CreateBox(
+      `${prefix}:wall:low`,
+      { width: lowW, depth: WALL_T, height: lowH },
+      ctx.scene,
+    );
+    m.position.set(x, lowH / 2, southZ);
     m.material = material;
   }
 }

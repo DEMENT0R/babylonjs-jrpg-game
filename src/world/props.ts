@@ -80,13 +80,15 @@ function perimeterWalls(
   ];
   const props: PropPlacement[] = [];
   for (const { side, rot } of sides) {
-    for (let i = 0; i < 10; i++) {
-      const offset = -9 + i * 2;
-      const x =
-        side === "east" || side === "west" ? (side === "east" ? 1 : -1) * (HALF - 0.1) : offset;
-      const z =
-        side === "north" || side === "south" ? (side === "north" ? 1 : -1) * (HALF - 0.1) : offset;
-      props.push({ asset, x, z, rot });
+    // Южная стена срезана камерой: панели не ставим, дверь/раму — оставляем.
+    if (side !== "south") {
+      for (let i = 0; i < 10; i++) {
+        const offset = -9 + i * 2;
+        const x =
+          side === "east" || side === "west" ? (side === "east" ? 1 : -1) * (HALF - 0.1) : offset;
+        const z = side === "north" ? HALF - 0.1 : offset;
+        props.push({ asset, x, z, rot });
+      }
     }
     const hide = doors[side];
     if (hide) {

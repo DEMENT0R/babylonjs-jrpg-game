@@ -38,7 +38,7 @@ export const pharmacy: LocationDef = {
   build(ctx) {
     registerSolids(ctx, SOLIDS);
     floorMesh(ctx, "pharmacy:floor");
-    wallMeshes(ctx, "pharmacy");
+    wallMeshes(ctx, "pharmacy", true);
     doorMesh(ctx, "pharmacy:door:square", "south");
 
     boxMesh(ctx, "pharmacy:counter", "plastic", 0, 0.55, 6, 6, 1.1, 1);

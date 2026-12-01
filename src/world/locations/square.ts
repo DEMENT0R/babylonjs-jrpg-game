@@ -59,7 +59,7 @@ export const square: LocationDef = {
   build(ctx) {
     registerSolids(ctx, SOLIDS);
     floorMesh(ctx, "square:floor");
-    wallMeshes(ctx, "square");
+    wallMeshes(ctx, "square", true);
     doorMesh(ctx, "square:door:campus", "west");
     doorMesh(ctx, "square:door:pharmacy", "north");
     doorMesh(ctx, "square:door:workshop", "east");

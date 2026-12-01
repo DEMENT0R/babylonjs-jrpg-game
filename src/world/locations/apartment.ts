@@ -69,7 +69,7 @@ export const apartment: LocationDef = {
   build(ctx) {
     registerSolids(ctx, SOLIDS);
     floorMesh(ctx, "apartment:floor");
-    wallMeshes(ctx, "apartment");
+    wallMeshes(ctx, "apartment", true);
     doorMesh(ctx, "apartment:door", "south");
 
     // Кровать, стол, стеллаж — меши ровно над своими SolidBox.

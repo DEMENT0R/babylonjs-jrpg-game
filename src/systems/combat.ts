@@ -335,8 +335,9 @@ function finishWin(next: CombatState, rng: () => number): void {
   }
 }
 
-/** Первое действие с максимальным power (порядок контента решает ничьи). */
-function strongestAction(actions: readonly EnemyAction[]): EnemyAction | undefined {
+/** Первое действие с максимальным power (порядок контента решает ничьи).
+ *  Экспорт — чтобы телеграф в UI считался ровно тем же правилом, что и удар. */
+export function strongestAction(actions: readonly EnemyAction[]): EnemyAction | undefined {
   let best: EnemyAction | undefined;
   for (const action of actions) {
     if (!best || action.power > best.power) best = action;

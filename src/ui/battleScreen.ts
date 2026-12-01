@@ -1,7 +1,7 @@
 // HTML-оверлей боя: только рисует CombatState и зовёт onAction/onClose.
 // Вся логика — в systems/combat.ts; Babylon и store здесь не используются.
 import type { AllyFighter, CombatAction, CombatActionId, CombatState } from "../systems/combat";
-import { availableActions, availableItems } from "../systems/combat";
+import { availableActions, availableItems, strongestAction } from "../systems/combat";
 import { onUiAction } from "../core/uiActions";
 import "./battleScreen.css";
 
@@ -38,6 +38,23 @@ interface BarParts {
   fill: HTMLDivElement;
 }
 
+/** HP до последнего render: цифры урона/лечения считаются только по дельтам. */
+interface HpSnapshot {
+  hero: number;
+  enemy: number;
+  allies: Map<string, number>;
+}
+
+const DELTA_LIFETIME_MS = 520;
+
+function snapshotHp(state: CombatState): HpSnapshot {
+  return {
+    hero: state.hero.hp,
+    enemy: state.enemy.hp,
+    allies: new Map(state.allies.map((ally) => [ally.id, ally.hp])),
+  };
+}
+
 function createBar(kind: string): BarParts {
   const bar = document.createElement("div");
   bar.className = `ui-battle__bar ui-battle__bar--${kind}`;
@@ -68,7 +85,9 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
   enemyValue.className = "ui-battle__value";
   const enemyHead = document.createElement("div");
   enemyHead.className = "ui-battle__fighter-head";
-  enemyHead.append(enemyName, enemyValue);
+  const enemyTurn = document.createElement("span");
+  enemyTurn.className = "ui-battle__turn";
+  enemyHead.append(enemyName, enemyTurn, enemyValue);
   const enemyBar = createBar("enemy");
   enemyPanel.append(enemyHead, enemyBar.bar);
 
@@ -95,6 +114,9 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
 
   const feed = document.createElement("div");
   feed.className = "ui-battle__feed";
+  const telegraph = document.createElement("div");
+  telegraph.className = "ui-battle__telegraph";
+  telegraph.hidden = true;
   const ticker = document.createElement("button");
   ticker.type = "button";
   ticker.className = "ui-battle__ticker";
@@ -109,7 +131,7 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
   const journal = document.createElement("div");
   journal.className = "ui-battle__journal";
   journal.hidden = true;
-  feed.append(ticker, journal);
+  feed.append(telegraph, ticker, journal);
 
   const controls = document.createElement("div");
   controls.className = "ui-battle__controls";
@@ -142,6 +164,8 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
   let itemMode = false;
   let journalOpen = false;
   let current: CombatState | null = null;
+  let previousHp: HpSnapshot | null = null;
+  const deltaTimers = new Set<number>();
   let selected = 0;
   let actionButtons: HTMLButtonElement[] = [];
 
@@ -229,6 +253,25 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
     fill.style.width = percent(fighter);
   }
 
+  function spawnDelta(anchor: HTMLElement, delta: number): void {
+    if (delta === 0) return;
+    const element = document.createElement("span");
+    element.className = `ui-battle__delta ui-battle__delta--${delta > 0 ? "heal" : "damage"}`;
+    element.textContent = delta > 0 ? `+${delta}` : String(delta);
+    anchor.append(element);
+    const timer = window.setTimeout(() => {
+      deltaTimers.delete(timer);
+      element.remove();
+    }, DELTA_LIFETIME_MS);
+    deltaTimers.add(timer);
+  }
+
+  function clearDeltas(): void {
+    for (const timer of deltaTimers) window.clearTimeout(timer);
+    deltaTimers.clear();
+    for (const element of root.querySelectorAll(".ui-battle__delta")) element.remove();
+  }
+
   function renderAlly(ally: AllyFighter): HTMLDivElement {
     const row = document.createElement("div");
     row.className = "ui-battle__fighter ui-battle__fighter--ally";
@@ -247,15 +290,45 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
     return row;
   }
 
-  function renderAllies(allies: AllyFighter[]): void {
-    alliesRow.replaceChildren(...allies.map(renderAlly));
+  function renderAllies(allies: AllyFighter[]): Map<string, HTMLDivElement> {
+    const rows = new Map<string, HTMLDivElement>();
+    const elements = allies.map((ally) => {
+      const row = renderAlly(ally);
+      rows.set(ally.id, row);
+      return row;
+    });
+    alliesRow.replaceChildren(...elements);
     alliesRow.hidden = allies.length === 0;
+    return rows;
   }
 
   function render(state: CombatState): void {
+    const previous = previousHp;
+    const heroDelta = previous ? state.hero.hp - previous.hero : 0;
+    const enemyDelta = previous ? state.enemy.hp - previous.enemy : 0;
+    const allyDeltas = new Map<string, number>();
+    if (previous) {
+      for (const ally of state.allies) {
+        const old = previous.allies.get(ally.id);
+        if (old !== undefined && old !== ally.hp) allyDeltas.set(ally.id, ally.hp - old);
+      }
+    }
+
     updateFighter(enemyName, enemyValue, enemyBar.fill, state.enemy);
     updateFighter(heroName, heroValue, heroBar.fill, state.hero);
-    renderAllies(state.allies);
+    const allyRows = renderAllies(state.allies);
+    if (enemyDelta !== 0) spawnDelta(enemyPanel, enemyDelta);
+    if (heroDelta !== 0) spawnDelta(heroRow, heroDelta);
+    for (const [id, delta] of allyDeltas) {
+      const row = allyRows.get(id);
+      if (row) spawnDelta(row, delta);
+    }
+    previousHp = snapshotHp(state);
+
+    enemyTurn.textContent = `Ход ${state.turn}`;
+    const ready = state.outcome === "ongoing" ? strongestAction(state.enemyActions) : undefined;
+    telegraph.hidden = !ready;
+    telegraph.textContent = ready ? `Враг готовит: ${ready.name}` : "";
 
     const latest = state.log[state.log.length - 1] ?? "";
     tickerText.textContent = latest;
@@ -344,6 +417,8 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
     },
     hide(): void {
       visible = false;
+      clearDeltas();
+      previousHp = null;
       root.hidden = true;
       document.documentElement.classList.remove(ACTIVE_CLASS);
     },
@@ -351,6 +426,7 @@ export function createBattleScreen(host: HTMLElement, opts: BattleScreenOptions)
       visible = false;
       offUiAction();
       window.removeEventListener("keydown", onKeyDown, true);
+      clearDeltas();
       document.documentElement.classList.remove(ACTIVE_CLASS);
       root.remove();
     },

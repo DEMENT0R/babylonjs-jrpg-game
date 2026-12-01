@@ -165,8 +165,13 @@ let activeEncounter: Encounter | null = null;
 const battleScreen = createBattleScreen(document.body, {
   onAction: (action) => {
     if (!battle || battle.outcome !== "ongoing") return;
+    const before = battle;
     battle = act(battle, action);
     battleScreen.render(battle);
+    if (battle.enemy.hp < before.enemy.hp) battleStage.hit("enemy");
+    if (battle.hero.hp < before.hero.hp) battleStage.hit("hero");
+    // Победу показываем падением врага; отдельного клипа смерти нет.
+    if (before.outcome === "ongoing" && battle.outcome === "win") battleStage.victory();
     if (battle.outcome !== "ongoing") settleBattle(battle);
   },
   onClose: () => {

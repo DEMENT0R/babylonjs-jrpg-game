@@ -312,3 +312,66 @@
     transition: none;
   }
 }
+
+/* ─── Телеграф врага, ход и всплывающие цифры ────────────────────────── */
+
+.ui-battle__enemy {
+  position: relative;
+}
+
+.ui-battle__turn {
+  margin-left: auto;
+  color: #9aa4b8;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ui-battle__telegraph {
+  align-self: flex-start;
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  background: rgba(60, 44, 20, 0.56);
+  border-left: 3px solid #c9a45c;
+  border-radius: 4px;
+  color: #f0dfb4;
+  font-size: 12px;
+}
+
+.ui-battle__delta {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  animation: ui-battle-delta 0.5s ease-out forwards;
+}
+
+.ui-battle__delta--damage {
+  color: #ff8a80;
+}
+
+.ui-battle__delta--heal {
+  color: #8fd19e;
+}
+
+@keyframes ui-battle-delta {
+  from {
+    opacity: 1;
+    transform: translateY(4px) scale(0.9);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-20px) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-battle__delta {
+    animation-duration: 0.01s;
+  }
+}

@@ -117,6 +117,13 @@ function perimeterWalls(
   return props;
 }
 
+/** Стул; facing — куда смотрит сидящий (0 = +Z/север).
+ *  У GLB при rot=0 спинка смотрит на +Z, т.е. сидящий — на юг;
+ *  поэтому rot = PI - facing. */
+function chair(x: number, z: number, facing: number): PropPlacement {
+  return { asset: "chair", x, z, rot: Math.PI - facing };
+}
+
 function apartmentProps(phase: WorldPhase): PropPlacement[] {
   const props: PropPlacement[] = [
     ...perimeterWalls("trim", { south: "apartment:door" }, "#6a4a32"),
@@ -128,10 +135,10 @@ function apartmentProps(phase: WorldPhase): PropPlacement[] {
       hide: ["apartment:bed", "apartment:bed: pillow"],
     },
     { asset: "table_round", x: 5, z: 4, scale: 1.2, hide: ["apartment:table"] },
-    { asset: "chair", x: 3.6, z: 4, rot: -PI / 2 },
-    { asset: "chair", x: 6.4, z: 4, rot: PI / 2 },
-    { asset: "chair", x: 5, z: 2.6, rot: 0 },
-    { asset: "chair", x: 5, z: 5.4, rot: PI },
+    chair(3.6, 4, PI / 2),
+    chair(6.4, 4, -PI / 2),
+    chair(5, 2.6, 0),
+    chair(5, 5.4, PI),
     { asset: "shelf", x: -9.2, z: 3.1, rot: PI / 2, hide: ["apartment:shelf"] },
     { asset: "shelf", x: -9.2, z: 4.9, rot: PI / 2, hide: ["apartment:shelf"] },
   ];
@@ -165,9 +172,9 @@ function campusProps(phase: WorldPhase): PropPlacement[] {
     { asset: "bench", x: -5, z: -8.5, scale: 3, rot: 0, hide: ["campus:bench:1"] },
     { asset: "bench", x: 5, z: -8.5, scale: 3, rot: 0, hide: ["campus:bench:2"] },
     { asset: "table_round", x: 0, z: -3, scale: 1.6, hide: ["campus:table"] },
-    { asset: "chair", x: 0, z: -5, rot: 0 },
-    { asset: "chair", x: -2.3, z: -3, rot: -PI / 2 },
-    { asset: "chair", x: 2.3, z: -3, rot: PI / 2 },
+    chair(0, -5, 0),
+    chair(-2.3, -3, PI / 2),
+    chair(2.3, -3, -PI / 2),
   ];
   if (phase >= 1) {
     props.push({ asset: "trashcan", x: 3.5, z: 8.6, scale: 1.2, hide: ["campus:trash"] });
@@ -191,9 +198,9 @@ function hospitalProps(phase: WorldPhase): PropPlacement[] {
     { asset: "shelf", x: 1, z: -8.8, scale: 0.7, rot: 0, hide: ["hospital:equipment"] },
   ];
   if (phase >= 1) {
-    props.push({ asset: "chair", x: 3, z: 7.5, rot: PI, hide: ["hospital:queue:chairs"] });
-    props.push({ asset: "chair", x: 4, z: 7.5, rot: PI, hide: ["hospital:queue:chairs"] });
-    props.push({ asset: "chair", x: 5, z: 7.5, rot: PI, hide: ["hospital:queue:chairs"] });
+    for (const x of [3, 4, 5]) {
+      props.push({ ...chair(x, 7.5, PI), hide: ["hospital:queue:chairs"] });
+    }
   }
   if (phase >= 2) {
     props.push({

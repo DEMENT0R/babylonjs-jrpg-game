@@ -38,3 +38,36 @@ describe("двери", () => {
     }
   });
 });
+
+/** Направление спинки стула в мировых координатах: у GLB при rot=0 она на +Z. */
+function backrest(chair: PropPlacement): { x: number; z: number } {
+  const rot = chair.rot ?? 0;
+  return { x: -Math.sin(rot), z: Math.cos(rot) };
+}
+
+describe("стулья", () => {
+  it("у столов сидят лицом к столу, спинкой наружу", () => {
+    const groups = [
+      { location: "apartment", table: { x: 5, z: 4 } },
+      { location: "campus", table: { x: 0, z: -3 } },
+    ] as const;
+    for (const { location, table } of groups) {
+      const chairs = propsFor(location, 0).filter((p) => p.asset === "chair");
+      expect(chairs.length, `${location}: стулья`).toBeGreaterThan(0);
+      for (const chair of chairs) {
+        const back = backrest(chair);
+        const away = { x: chair.x - table.x, z: chair.z - table.z };
+        expect(
+          back.x * away.x + back.z * away.z,
+          `${location}: стул (${chair.x}, ${chair.z}) смотрит от стола`,
+        ).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("очередь в больнице смотрит на стойку", () => {
+    const queue = propsFor("hospital", 1).filter((p) => p.asset === "chair");
+    expect(queue).toHaveLength(3);
+    for (const chair of queue) expect(backrest(chair).z).toBeGreaterThan(0.9);
+  });
+});

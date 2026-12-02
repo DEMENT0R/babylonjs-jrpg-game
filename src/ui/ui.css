@@ -541,6 +541,20 @@
   grid-row: 1;
 }
 
+/* Сворачиваемая группа (завершённые квесты): вид секции, но кнопка. */
+.ui-button.ui-menu__toggle {
+  width: 100%;
+  padding: 8px 12px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  background: transparent;
+  border-style: dashed;
+}
+
 .ui-menu__section {
   margin-top: 6px;
   color: var(--ui-muted);

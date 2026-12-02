@@ -316,6 +316,7 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
   let refreshSeq = 0;
   let slotInfos = new Map<string, SaveSlotInfo>();
   let activeTab: TabId = "status";
+  let questsShowDone = false;
 
   // ─── Общие DOM-хелперы вкладок ───────────────────────────────────────────
 
@@ -433,27 +434,49 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
     });
   }
 
-  function buildQuestsPane(): HTMLElement[] {
+  function questRow(questId: string): HTMLDivElement {
     const state = store.get();
-    const entries = Object.entries(state.questStates);
+    const qs = state.questStates[questId]!;
+    const quest = content.getQuest(questId);
+    if (qs.status !== "active") return row(quest.title, QUEST_STATUS_LABELS[qs.status]);
+    const stage = quest.stages.find((s) => s.id === qs.stage);
+    let value = stage?.description ?? "";
+    if (stage?.timeWindow) {
+      const expired = isWindowExpired(stage.timeWindow, qs.startedDay, state.time);
+      const day = qs.startedDay + (stage.timeWindow.days ?? 0);
+      const deadline = `${SLOT_LABELS[stage.timeWindow.to].toLowerCase()} дня ${day}`;
+      value += ` · до ${deadline}${expired ? " (просрочено)" : ""}`;
+    }
+    return row(quest.title, value);
+  }
+
+  function buildQuestsPane(): HTMLElement[] {
+    const entries = Object.entries(store.get().questStates);
     if (entries.length === 0) return [emptyRow("Заданий нет")];
-    const order = { active: 0, done: 1, failed: 2 } as const;
-    entries.sort((a, b) => order[a[1].status] - order[b[1].status]);
-    return entries.map(([questId, qs]) => {
-      const quest = content.getQuest(questId);
-      let value = QUEST_STATUS_LABELS[qs.status];
-      if (qs.status === "active") {
-        const stage = quest.stages.find((s) => s.id === qs.stage);
-        if (stage?.timeWindow) {
-          const expired = isWindowExpired(stage.timeWindow, qs.startedDay, state.time);
-          const day = qs.startedDay + (stage.timeWindow.days ?? 0);
-          const deadline = `${SLOT_LABELS[stage.timeWindow.to].toLowerCase()} дня ${day}`;
-          value += ` · до ${deadline}${expired ? " (просрочено)" : ""}`;
-        }
-        if (stage) value += ` · ${stage.description}`;
-      }
-      return row(quest.title, value);
-    });
+    const active = entries.filter(([, qs]) => qs.status === "active").map(([id]) => id);
+    const finished = entries
+      .filter(([, qs]) => qs.status !== "active")
+      .sort((a, b) => (a[1].status === "done" ? -1 : b[1].status === "done" ? 1 : 0))
+      .map(([id]) => id);
+    const els: HTMLElement[] = [];
+    if (active.length > 0) {
+      els.push(headerRow(`Активные (${active.length})`));
+      els.push(...active.map(questRow));
+    }
+    if (finished.length > 0) {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "ui-button ui-menu__toggle";
+      toggle.textContent = `${questsShowDone ? "Скрыть" : "Показать"} завершённые (${finished.length})`;
+      toggle.setAttribute("aria-expanded", String(questsShowDone));
+      toggle.addEventListener("click", () => {
+        questsShowDone = !questsShowDone;
+        afterChange();
+      });
+      els.push(toggle);
+      if (questsShowDone) els.push(...finished.map(questRow));
+    }
+    return els;
   }
 
   function buildCraftPane(): HTMLElement[] {
@@ -864,6 +887,7 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
   function open(): void {
     if (shown || disposed) return;
     shown = true;
+    questsShowDone = false;
     setMessage("");
     renderHeader();
     applyVisibility();

@@ -10,7 +10,7 @@
       "effects": [
         {
           "type": "hp",
-          "delta": 6
+          "delta": 12
         }
       ],
       "recipe": {
@@ -62,7 +62,7 @@
       "effects": [
         {
           "type": "hp",
-          "delta": 4
+          "delta": 5
         }
       ]
     },

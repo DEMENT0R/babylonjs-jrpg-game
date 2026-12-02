@@ -1,8 +1,10 @@
 // Настройки вне сейва: localStorage под отдельными ключами, сейв-модель
 // не трогаем (docs/CONTRACTS.md, «Store»). Ключи заданы здесь единожды —
 // их читают и boot (`app/main.ts`), и меню (`ui/menu.ts`).
+import { parseGraphicsSettings, type GraphicsSettings } from "../core/graphicsSettings";
 const TEXT_SPEED_KEY = "jrpg:text-speed";
 const TOUCH_KEY = "jrpg:touch";
+const GRAPHICS_KEY = "jrpg:graphics";
 
 export interface TextSpeedStep {
   /** Задержка печати символа диалога, мс; 0 — печатать сразу. */
@@ -49,6 +51,19 @@ export function readTouchSetting(): boolean | null {
 export function writeTouchSetting(on: boolean): void {
   try {
     storage()?.setItem(TOUCH_KEY, on ? "1" : "0");
+  } catch {
+    // приватный режим: значение живёт до перезагрузки
+  }
+}
+
+/** Графика/тени/освещение: один JSON-ключ, разбор и умолчания — core/graphicsSettings.ts. */
+export function readGraphicsSettings(): GraphicsSettings {
+  return parseGraphicsSettings(storage()?.getItem(GRAPHICS_KEY) ?? null);
+}
+
+export function writeGraphicsSettings(settings: GraphicsSettings): void {
+  try {
+    storage()?.setItem(GRAPHICS_KEY, JSON.stringify(settings));
   } catch {
     // приватный режим: значение живёт до перезагрузки
   }

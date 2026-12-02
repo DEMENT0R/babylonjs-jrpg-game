@@ -7,6 +7,7 @@ import { createContainerPresenter } from "./containers";
 import { loadBundledContent } from "../content/bundled";
 import type { Effect, Encounter } from "../content/types";
 import { createGameEngine } from "../core/engine";
+import { createGraphics } from "../core/graphics";
 import { createGamepadDriver } from "../core/gamepad";
 import { attachKeyboard, createInputState } from "../core/input";
 import { startGameLoop } from "../core/loop";
@@ -40,7 +41,12 @@ import { createLocationLabel } from "../ui/locationLabel";
 import { createLootToast } from "../ui/lootToast";
 import { createPauseMenu } from "../ui/menu";
 import { attachTouchControls, prefersTouchControls } from "../ui/touchControls";
-import { readTextSpeed, readTouchSetting, writeTouchSetting } from "../ui/settings";
+import {
+  readGraphicsSettings,
+  readTextSpeed,
+  readTouchSetting,
+  writeTouchSetting,
+} from "../ui/settings";
 import { ARRIVAL, allLocations, isExitOpen } from "../world";
 import { demoRoom } from "../world/locations/demo-room";
 
@@ -89,10 +95,14 @@ function setTouchEnabled(on: boolean): void {
 }
 
 const assets = createPhasedAssets(scene);
+const graphics = createGraphics(scene, engine, assets.sun);
+const graphicsSettings = readGraphicsSettings();
 
 // До character select — стартовый сейв интерна; выбор бэкграунда заменит его.
 const store = createStore<GameState>(newGameForBackground(content, "intern"));
 assets.setSlot(store.get().time.slot);
+assets.setLightingMode(graphicsSettings.lighting);
+graphics.apply(graphicsSettings);
 
 // Кадр комнаты целиком: ближняя (южная) стена с дверью не уходит под низ экрана,
 // дальняя стена и боковые двери остаются в поле зрения. Числа подобраны под
@@ -149,6 +159,10 @@ const menu = createPauseMenu({
   isTouchEnabled: () => touch !== null,
   onTouchChange: setTouchEnabled,
   onTextSpeedChange: (ms) => dialog.setTextSpeed(ms),
+  onGraphicsChange: (settings) => {
+    assets.setLightingMode(settings.lighting);
+    graphics.apply(settings);
+  },
   onFastTravel: (to) => {
     const arrival = ARRIVAL[to];
     if (!arrival) return;

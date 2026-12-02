@@ -15,7 +15,23 @@ import { LOCATION_TITLES } from "../world";
 import { buildMapModel, renderMapSVG } from "./map";
 import { onUiAction } from "../core/uiActions";
 import { SLOT_LABELS } from "./hud";
-import { TEXT_SPEED_STEPS, readTextSpeed, writeTextSpeed, writeTouchSetting } from "./settings";
+import {
+  GRAPHICS_QUALITIES,
+  GRAPHICS_QUALITY_PRESETS,
+  LIGHTING_MODES,
+  LIGHTING_PRESETS,
+  SHADOW_PRESETS,
+  SHADOW_QUALITIES,
+  type GraphicsSettings,
+} from "../core/graphicsSettings";
+import {
+  TEXT_SPEED_STEPS,
+  readGraphicsSettings,
+  readTextSpeed,
+  writeGraphicsSettings,
+  writeTextSpeed,
+  writeTouchSetting,
+} from "./settings";
 import "./ui.css";
 
 const SLOT_IDS = ["1", "2", "3"] as const;
@@ -65,6 +81,8 @@ export interface PauseMenuOptions {
   onTouchChange(enabled: boolean): void;
   /** Новая скорость текста диалога, мс; настройка уже записана в ui/settings.ts. */
   onTextSpeedChange(ms: number): void;
+  /** Новые настройки графики; настройка уже записана в ui/settings.ts. */
+  onGraphicsChange(settings: GraphicsSettings): void;
   /** Быстрое перемещение с карты (id локации): хост списывает слот времени и
    * перестраивает сцену; меню закрывается после вызова. */
   onFastTravel?(to: string): void;
@@ -496,6 +514,82 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
 
   function buildSettingsPane(): HTMLElement[] {
     const els: HTMLElement[] = [];
+    const graphics = readGraphicsSettings();
+
+    /** Заголовок настройки + строка на каждый вариант (текущий отмечен кнопкой). */
+    const choiceRows = <T extends string>(
+      title: string,
+      current: T,
+      values: readonly T[],
+      label: (value: T) => string,
+      detail: (value: T) => string,
+      pick: (value: T) => void,
+    ): HTMLElement[] => {
+      const result: HTMLElement[] = [headerRow(title)];
+      for (const value of values) {
+        const selected = value === current;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ui-button" + (selected ? " ui-button--primary" : "");
+        button.textContent = selected ? "Выбрано" : "Выбрать";
+        button.addEventListener("click", () => {
+          if (shown) pick(value);
+        });
+        result.push(row(label(value), detail(value), [button]));
+      }
+      return result;
+    };
+
+    const applyGraphics = (patch: Partial<GraphicsSettings>, message: string): void => {
+      const next = { ...graphics, ...patch };
+      writeGraphicsSettings(next);
+      opts.onGraphicsChange(next);
+      setMessage(message);
+      renderPane("settings");
+    };
+
+    els.push(
+      ...choiceRows(
+        "Качество графики",
+        graphics.quality,
+        GRAPHICS_QUALITIES,
+        (value) => GRAPHICS_QUALITY_PRESETS[value].label,
+        (value) => `рендер ${Math.round(GRAPHICS_QUALITY_PRESETS[value].renderScale * 100)}%`,
+        (value) =>
+          applyGraphics(
+            { quality: value },
+            `Качество графики: ${GRAPHICS_QUALITY_PRESETS[value].label.toLowerCase()}`,
+          ),
+      ),
+      ...choiceRows(
+        "Тени",
+        graphics.shadows,
+        SHADOW_QUALITIES,
+        (value) => SHADOW_PRESETS[value].label,
+        (value) =>
+          value === "off"
+            ? "без просчёта"
+            : `карта ${SHADOW_PRESETS[value].mapSize}×${SHADOW_PRESETS[value].mapSize}`,
+        (value) =>
+          applyGraphics({ shadows: value }, `Тени: ${SHADOW_PRESETS[value].label.toLowerCase()}`),
+      ),
+      ...choiceRows(
+        "Освещение",
+        graphics.lighting,
+        LIGHTING_MODES,
+        (value) => LIGHTING_PRESETS[value].label,
+        (value) =>
+          value === "auto"
+            ? "яркость по слоту времени"
+            : `свет ×${LIGHTING_PRESETS[value].ambient}`,
+        (value) =>
+          applyGraphics(
+            { lighting: value },
+            `Освещение: ${LIGHTING_PRESETS[value].label.toLowerCase()}`,
+          ),
+      ),
+    );
+
     const touchOn = opts.isTouchEnabled();
     const touchToggle = document.createElement("button");
     touchToggle.type = "button";

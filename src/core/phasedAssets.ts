@@ -8,6 +8,7 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import type { PhasedAssets, SolidRegistry, TimeSlot, WorldPhase } from "../types";
+import { LIGHTING_PRESETS, type LightingMode } from "./graphicsSettings";
 
 /** Палитры по фазам мира: 0 — норма, 1 — тревога, 2 — упадок, 3 — катастрофа.
  *  Ключи = материалы локаций слайса 4; с ростом фазы серее/мрачнее. */
@@ -76,6 +77,10 @@ const SLOT_LOOK: Record<TimeSlot, { ambient: number; sun: number; tint: string; 
 export interface PhasedAssetsImpl extends PhasedAssets {
   /** Видимый слот времени: свет и фон сцены. Расширение контракта, не ломает PhasedAssets. */
   setSlot(slot: TimeSlot): void;
+  /** Множитель яркости поверх слота времени (настройка освещения из меню). */
+  setLightingMode(mode: LightingMode): void;
+  /** Солнце сцены: источник для генератора теней (core/graphics.ts). */
+  readonly sun: DirectionalLight;
 }
 
 /** Кэш Material по ключу+фазе + свет сцены; геометрия одна, перекраска по фазе. */
@@ -83,7 +88,20 @@ export function createPhasedAssets(scene: Scene): PhasedAssetsImpl {
   const cache = new Map<string, StandardMaterial>();
   const ambient = new HemisphericLight("ambientLight", new Vector3(0.2, 1, 0.1), scene);
   const sun = new DirectionalLight("sunLight", new Vector3(-0.4, -1, -0.3), scene);
+  let slot: TimeSlot = "day";
+  let lightingMode: LightingMode = "auto";
+
+  const applyLight = (): void => {
+    const look = SLOT_LOOK[slot];
+    const lighting = LIGHTING_PRESETS[lightingMode];
+    ambient.intensity = look.ambient * lighting.ambient;
+    ambient.diffuse = Color3.FromHexString(look.tint);
+    sun.intensity = look.sun * lighting.sun;
+    scene.clearColor = Color4.FromHexString(`${look.sky}ff`);
+  };
+
   return {
+    sun,
     material(key: string, phase: WorldPhase): Material {
       const id = `${key}#${phase}`;
       let mat = cache.get(id);
@@ -97,12 +115,13 @@ export function createPhasedAssets(scene: Scene): PhasedAssetsImpl {
       }
       return mat;
     },
-    setSlot(slot: TimeSlot): void {
-      const look = SLOT_LOOK[slot];
-      ambient.intensity = look.ambient;
-      ambient.diffuse = Color3.FromHexString(look.tint);
-      sun.intensity = look.sun;
-      scene.clearColor = Color4.FromHexString(`${look.sky}ff`);
+    setSlot(next: TimeSlot): void {
+      slot = next;
+      applyLight();
+    },
+    setLightingMode(mode: LightingMode): void {
+      lightingMode = mode;
+      applyLight();
     },
   };
 }

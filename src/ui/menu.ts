@@ -319,13 +319,24 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
 
   // ─── Общие DOM-хелперы вкладок ───────────────────────────────────────────
 
-  /** Строка «название — значение — кнопки»; вся геометрия — в ui.css. */
-  function row(titleText: string, valueText: string, actions?: HTMLElement[]): HTMLDivElement {
+  /** Строка «название (бейдж) — значение — кнопки»; вся геометрия — в ui.css. */
+  function row(
+    titleText: string,
+    valueText: string,
+    actions?: HTMLElement[],
+    badgeText?: string,
+  ): HTMLDivElement {
     const rowEl = document.createElement("div");
     rowEl.className = "ui-menu__row";
     const titleEl = document.createElement("span");
     titleEl.className = "ui-menu__row-title";
     titleEl.textContent = titleText;
+    if (badgeText !== undefined) {
+      const badgeEl = document.createElement("span");
+      badgeEl.className = "ui-menu__row-badge";
+      badgeEl.textContent = badgeText;
+      titleEl.append(badgeEl);
+    }
     const valueEl = document.createElement("span");
     valueEl.className = "ui-menu__row-value";
     valueEl.textContent = valueText;
@@ -418,7 +429,7 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
         });
         actions.push(use);
       }
-      return row(item.name, `×${entry.qty} · ${ITEM_CATEGORY_LABELS[item.category]}`, actions);
+      return row(item.name, ITEM_CATEGORY_LABELS[item.category], actions, `×${entry.qty}`);
     });
   }
 

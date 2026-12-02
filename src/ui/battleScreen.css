@@ -1,0 +1,377 @@
+/* Бой — не карточка поверх мира, а нижняя полоса поверх сцены:
+   центр и верх прозрачны, враг виден, HUD на время боя скрыт. */
+
+.ui-battle {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  pointer-events: none;
+  color: #eef1f6;
+  font-family:
+    "Segoe UI",
+    "Roboto",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+  background:
+    radial-gradient(120% 90% at 50% 42%, rgba(5, 8, 12, 0) 45%, rgba(5, 8, 12, 0.42) 100%),
+    linear-gradient(
+      to bottom,
+      rgba(5, 8, 12, 0.22),
+      rgba(5, 8, 12, 0) 20%,
+      rgba(5, 8, 12, 0) 52%,
+      rgba(5, 8, 12, 0.74)
+    );
+}
+
+.ui-battle[hidden],
+.ui-battle [hidden] {
+  display: none;
+}
+
+/* ─── Верх: враг ─────────────────────────────────────────────────────── */
+
+.ui-battle__enemy {
+  align-self: center;
+  width: min(360px, 78vw);
+  margin-top: max(10px, env(safe-area-inset-top));
+  padding: 8px 12px 10px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(12, 16, 24, 0.78), rgba(12, 16, 24, 0.52));
+  border: 1px solid rgba(215, 179, 106, 0.28);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.ui-battle__enemy-name {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.ui-battle__fighter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  position: relative;
+}
+
+.ui-battle__fighter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ui-battle__fighter-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-battle__value {
+  color: #cfd6e4;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-battle__bar {
+  height: 8px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+}
+
+.ui-battle__fill {
+  width: 100%;
+  height: 100%;
+  background: #c0554f;
+  transition: width 0.15s ease-out;
+}
+
+.ui-battle__bar--hero .ui-battle__fill {
+  background: #4f8ac0;
+}
+
+.ui-battle__bar--ally .ui-battle__fill {
+  background: #6a9f7f;
+}
+
+/* ─── Низ: полоса с партией, журналом и действиями ───────────────────── */
+
+.ui-battle__dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, auto);
+  align-items: end;
+  gap: 10px 16px;
+  box-sizing: border-box;
+  padding: 18px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: linear-gradient(
+    to top,
+    rgba(8, 11, 16, 0.92),
+    rgba(8, 11, 16, 0.68) 62%,
+    rgba(8, 11, 16, 0)
+  );
+  pointer-events: auto;
+}
+
+.ui-battle__party {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ui-battle__fighter--hero .ui-battle__fighter-name {
+  color: #bcd7f2;
+}
+
+.ui-battle__allies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.ui-battle__fighter--ally {
+  flex: 1 1 110px;
+}
+
+.ui-battle__feed {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ui-battle__ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  box-sizing: border-box;
+  background: rgba(12, 16, 24, 0.6);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  border: 1px solid rgba(120, 140, 180, 0.32);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ui-battle__ticker:hover {
+  border-color: rgba(215, 179, 106, 0.5);
+}
+
+.ui-battle__ticker:focus-visible {
+  outline: 2px solid #d7b36a;
+  outline-offset: 2px;
+}
+
+.ui-battle__ticker-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-battle__ticker-badge {
+  flex: none;
+  color: #8d94a8;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ui-battle__journal {
+  max-height: min(34vh, 240px);
+  margin-top: 6px;
+  padding: 8px 10px;
+  overflow-y: auto;
+  background: rgba(10, 13, 19, 0.84);
+  border: 1px solid rgba(120, 140, 180, 0.26);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.ui-battle__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.ui-battle__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.ui-battle__button {
+  min-height: 44px;
+  padding: 0 16px;
+  background: rgba(28, 38, 56, 0.94);
+  color: #e6ebf2;
+  border: 1px solid #3a4d70;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+
+.ui-battle__button:hover {
+  background: #2a3a54;
+}
+
+.ui-battle__button--active {
+  background: #2d3b55;
+  border-color: #d7b36a;
+  box-shadow: inset 0 0 0 1px rgba(215, 179, 106, 0.45);
+}
+
+.ui-battle__button:focus-visible {
+  outline: 2px solid #d7b36a;
+  outline-offset: 2px;
+}
+
+.ui-battle__button--continue {
+  background: #2f6b4f;
+  border-color: #3f8a68;
+}
+
+.ui-battle__button--continue:hover {
+  background: #377a5b;
+}
+
+.ui-battle__result {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.ui-battle__result-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f0dfb4;
+}
+
+.ui-battle__hint {
+  margin-top: 6px;
+  color: #9aa4b8;
+  font-size: 11px;
+  text-align: right;
+}
+
+/* Узкий экран: полоса складывается в столбец, кнопки не упираются в края. */
+@media (max-width: 720px) {
+  .ui-battle__dock {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    max-height: 66vh;
+    overflow-y: auto;
+  }
+
+  .ui-battle__controls {
+    align-items: stretch;
+  }
+
+  .ui-battle__actions {
+    justify-content: flex-start;
+  }
+
+  .ui-battle__hint {
+    text-align: left;
+  }
+
+  .ui-battle__result {
+    justify-content: space-between;
+  }
+
+  .ui-battle__enemy {
+    width: min(320px, 86vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-battle__fill {
+    transition: none;
+  }
+}
+
+/* ─── Телеграф врага, ход и всплывающие цифры ────────────────────────── */
+
+.ui-battle__enemy {
+  position: relative;
+}
+
+.ui-battle__turn {
+  margin-left: auto;
+  color: #9aa4b8;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ui-battle__telegraph {
+  align-self: flex-start;
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  background: rgba(60, 44, 20, 0.56);
+  border-left: 3px solid #c9a45c;
+  border-radius: 4px;
+  color: #f0dfb4;
+  font-size: 12px;
+}
+
+.ui-battle__delta {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  animation: ui-battle-delta 0.5s ease-out forwards;
+}
+
+.ui-battle__delta--damage {
+  color: #ff8a80;
+}
+
+.ui-battle__delta--heal {
+  color: #8fd19e;
+}
+
+@keyframes ui-battle-delta {
+  from {
+    opacity: 1;
+    transform: translateY(4px) scale(0.9);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-20px) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-battle__delta {
+    animation-duration: 0.01s;
+  }
+}

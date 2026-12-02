@@ -1,5 +1,6 @@
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { createBattleStage } from "./battleStage";
 import { createCharacterView, heroLook } from "./characters";
 import { createNpcPresenter } from "./npcs";
 import { createPropPresenter } from "./props";
@@ -174,15 +175,23 @@ let activeEncounter: Encounter | null = null;
 const battleScreen = createBattleScreen(document.body, {
   onAction: (action) => {
     if (!battle || battle.outcome !== "ongoing") return;
+    const before = battle;
     battle = act(battle, action);
     battleScreen.render(battle);
+    if (battle.enemy.hp < before.enemy.hp) battleStage.hit("enemy");
+    if (battle.hero.hp < before.hero.hp) battleStage.hit("hero");
+    // Победу показываем падением врага; отдельного клипа смерти нет.
+    if (before.outcome === "ongoing" && battle.outcome === "win") battleStage.victory();
     if (battle.outcome !== "ongoing") settleBattle(battle);
   },
   onClose: () => {
+    // Сначала вернуть камеру/убрать врага, затем скрыть оверлей.
+    battleStage.end();
     battleScreen.hide();
     battle = null;
   },
 });
+const battleStage = createBattleStage(scene, camera);
 
 function startBattle(enemyId: string): void {
   if (battle || modalOpen()) return;
@@ -229,6 +238,7 @@ function startBattle(enemyId: string): void {
   );
   battleScreen.render(battle);
   battleScreen.show();
+  battleStage.start(enemy.id, enemy.name, hero.root.position, hero.root.rotation.y);
 }
 
 /** Исход боя в сейв: HP, XP/лут за победу; поражение — больница-квартира с 1 HP. */
@@ -363,6 +373,8 @@ startGameLoop(engine, scene, input, (dt) => {
   touch?.setActive(!modalWasOpen);
   // Кадр, в котором модал закрыли геймпадом, не должен протекать в сцену.
   if (modalWasOpen) {
+    // Бой — единственный модал, где сцена продолжает жить: камера и враг тикают.
+    if (battle) battleStage.tick(dt);
     hero.setMotion("idle");
     hero.tick(dt);
     interactHint.hide();
@@ -379,6 +391,7 @@ startGameLoop(engine, scene, input, (dt) => {
   propPresenter.sync(state.location, state.worldPhase);
   containerPresenter.sync(state);
   if (modalOpen()) {
+    if (battle) battleStage.tick(dt);
     hero.setMotion("idle");
     hero.tick(dt);
     interactHint.hide();

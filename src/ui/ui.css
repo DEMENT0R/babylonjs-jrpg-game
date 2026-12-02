@@ -49,6 +49,11 @@
   user-select: none;
 }
 
+/* Бой прячет HUD: сцена и его полоса — единственные поверхности. */
+.ui-battle-active .ui-hud {
+  display: none;
+}
+
 .ui-hud__row {
   display: flex;
   align-items: center;

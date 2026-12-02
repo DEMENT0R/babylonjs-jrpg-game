@@ -29,6 +29,7 @@ import {
 import { npcDialogId } from "../systems/dialog";
 import { newGameForBackground } from "../systems/character";
 import { addItem, countItem, removeItem } from "../systems/inventory";
+import { onQuestEvent, type QuestEvent } from "../systems/quest";
 import { awardXp, maxHp } from "../systems/stats";
 import { createBattleScreen } from "../ui/battleScreen";
 import type { BackgroundId, GameState, TimeSlot, WorldPhase } from "../types";
@@ -40,7 +41,7 @@ import { createHud } from "../ui/hud";
 import { createInteractHint } from "../ui/interactHint";
 import { createLoadingScreen } from "../ui/loadingScreen";
 import { createLocationLabel } from "../ui/locationLabel";
-import { createLootToast } from "../ui/lootToast";
+import { createToast } from "../ui/toast";
 import { createPauseMenu } from "../ui/menu";
 import { attachTouchControls, prefersTouchControls } from "../ui/touchControls";
 import {
@@ -149,7 +150,12 @@ manager.enter(store.get().location, { x: store.get().pos[0]!, z: store.get().pos
 const npcPresenter = createNpcPresenter(scene, content);
 const propPresenter = createPropPresenter(scene);
 const containerPresenter = createContainerPresenter(scene, content);
-const lootToast = createLootToast(); // найденное в контейнерах; живёт до перезагрузки
+const lootToast = createToast({ className: "ui-loot-toast" }); // найденное/первый вход
+const questToast = createToast({
+  className: "ui-quest-toast",
+  queue: true,
+  visibleMs: 4200,
+}); // прогресс квестов; сообщения подряд не перебивают друг друга
 const locationLabel = createLocationLabel(); // название локации в углу, 10 с
 const loader = createLoadingScreen(); // ресурсы текущего уровня
 createHud(store); // живёт до перезагрузки страницы
@@ -191,6 +197,8 @@ const menu = createPauseMenu({
 // Бой: экран только рисует состояние, вся логика — systems/combat.ts.
 let battle: CombatState | null = null;
 let battleXp = 0;
+/** Уведомления о квестах, дождавшиеся закрытия боя: оверлей боя перекрывает тост. */
+const pendingQuestNotices: string[] = [];
 /** Стычка, запустившая текущий бой (null — отладочный бой с клавиши B). */
 let activeEncounter: Encounter | null = null;
 const battleScreen = createBattleScreen(document.body, {
@@ -210,9 +218,30 @@ const battleScreen = createBattleScreen(document.body, {
     battleStage.end();
     battleScreen.hide();
     battle = null;
+    for (const text of pendingQuestNotices.splice(0)) questToast.show(text);
   },
 });
 const battleStage = createBattleStage(scene, camera);
+
+/** Текст уведомления о переходе квеста (формат — часть игрового UI). */
+function questEventText(event: QuestEvent): string {
+  switch (event.type) {
+    case "started":
+      return `Новый квест: «${event.quest.title}»`;
+    case "advanced":
+      return `Квест «${event.quest.title}»: ${event.stage.description}`;
+    case "completed":
+      return `Квест выполнен: «${event.quest.title}»`;
+    case "failed":
+      return `Квест провален: «${event.quest.title}»`;
+  }
+}
+
+onQuestEvent((event) => {
+  const text = questEventText(event);
+  if (battle) pendingQuestNotices.push(text);
+  else questToast.show(text);
+});
 
 function startBattle(enemyId: string): void {
   if (battle || modalOpen()) return;

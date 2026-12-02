@@ -5,6 +5,25 @@ import type { Quest, QuestStage, TimeWindow } from "../content/types";
 import type { GameState } from "../types";
 import { SLOT_RANK } from "./conditions";
 
+/** Переход квеста — для UI-уведомлений (тосты, логи). */
+export type QuestEvent =
+  | { type: "started" | "advanced"; quest: Quest; stage: QuestStage }
+  | { type: "completed" | "failed"; quest: Quest };
+
+const listeners = new Set<(event: QuestEvent) => void>();
+
+/** Подписка на переходы квестов; возвращает отписку. */
+export function onQuestEvent(listener: (event: QuestEvent) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function emitQuestEvent(event: QuestEvent): void {
+  for (const listener of [...listeners]) listener(event);
+}
+
 export function questStage(quest: Quest, stageId: string): QuestStage {
   const stage = quest.stages.find((s) => s.id === stageId);
   if (!stage) throw new Error(`Квест "${quest.id}": неизвестная стадия "${stageId}"`);
@@ -25,6 +44,7 @@ export function startQuestState(draft: GameState, quest: Quest, stageId?: string
     status: "active",
     startedDay: draft.time.day,
   };
+  emitQuestEvent({ type: "started", quest, stage });
   return stage;
 }
 
@@ -40,6 +60,7 @@ export function advanceQuestState(
     stageId === undefined ? nextQuestStage(quest, state.stage) : questStage(quest, stageId);
   if (!stage) return undefined;
   state.stage = stage.id;
+  emitQuestEvent({ type: "advanced", quest, stage });
   return stage;
 }
 
@@ -47,6 +68,7 @@ export function completeQuestState(draft: GameState, quest: Quest): boolean {
   const state = draft.questStates[quest.id];
   if (!state || state.status !== "active") return false;
   state.status = "done";
+  emitQuestEvent({ type: "completed", quest });
   return true;
 }
 
@@ -54,6 +76,7 @@ export function failQuestState(draft: GameState, quest: Quest): boolean {
   const state = draft.questStates[quest.id];
   if (!state || state.status !== "active") return false;
   state.status = "failed";
+  emitQuestEvent({ type: "failed", quest });
   return true;
 }
 

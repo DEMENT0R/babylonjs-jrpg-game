@@ -5,6 +5,7 @@
 .ui-dialog,
 .ui-interact-hint,
 .ui-loot-toast,
+.ui-quest-toast,
 .ui-location-label,
 .ui-menu {
   --ui-panel: rgba(14, 16, 24, 0.88);
@@ -223,6 +224,29 @@
 }
 
 .ui-loot-toast--open {
+  display: block;
+}
+
+/* Прогресс квестов: над тостом лута, переносимый текст, сообщения — в очередь. */
+.ui-quest-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(44vh + 34px);
+  transform: translateX(-50%);
+  z-index: 151;
+  display: none;
+  max-width: min(520px, 86vw);
+  padding: 6px 14px;
+  text-align: center;
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-accent);
+  border-radius: 8px;
+  color: var(--ui-accent);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.ui-quest-toast--open {
   display: block;
 }
 

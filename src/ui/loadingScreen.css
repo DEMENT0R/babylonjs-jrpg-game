@@ -1,0 +1,61 @@
+/* Лоадер входа в локацию: полноэкранный слой над HUD (100), но под титулом
+   (220), выбором персонажа (120) и меню (200) — их окна остаются доступны. */
+
+.ui-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 30%, #243040 0%, #0d1218 70%);
+  color: #e8e2d2;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.ui-loading--open {
+  display: flex;
+}
+
+.ui-loading__panel {
+  width: min(420px, 80vw);
+  text-align: center;
+}
+
+.ui-loading__title {
+  font-size: 13px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #9aa4b0;
+}
+
+.ui-loading__location {
+  margin-top: 8px;
+  min-height: 1.2em;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.ui-loading__bar {
+  height: 6px;
+  margin-top: 24px;
+  overflow: hidden;
+  background: #0a0c12;
+  border: 1px solid #2c3a48;
+  border-radius: 3px;
+}
+
+.ui-loading__fill {
+  width: 0;
+  height: 100%;
+  background: #c9a45c;
+  transition: width 120ms linear;
+}
+
+.ui-loading__percent {
+  margin-top: 8px;
+  color: #7e8894;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

@@ -8,7 +8,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
 import type { WorldPhase } from "../types";
-import { propsFor, type PropAssetId } from "../world/props";
+import { propsFor, type PropAssetId, type PropPlacement } from "../world/props";
 import { tintMaterials } from "./materialTint";
 
 const FILES: Readonly<Record<PropAssetId, string>> = {
@@ -38,10 +38,12 @@ const FILES: Readonly<Record<PropAssetId, string>> = {
 const BASE_URL = `${import.meta.env.BASE_URL}models/props/`;
 
 export interface PropPresenter {
-  /** Фоновая загрузка всех моделей (стартует при открытии игры). */
-  preload(): void;
-  /** Пересобирает пропсы под локацию/фазу; повторный вызов с теми же аргументами — no-op. */
-  sync(location: string, phase: WorldPhase): void;
+  /** Число уникальных GLB-моделей локации/фазы — шагов прогресса загрузки. */
+  count(location: string, phase: WorldPhase): number;
+  /** Пересобирает пропсы под локацию/фазу; промис резолвится, когда все модели
+   *  загружены и расставлены (или упали). Повторный вызов с теми же аргументами
+   *  возвращает тот же промис. onAssetReady — по одному вызову на модель. */
+  sync(location: string, phase: WorldPhase, onAssetReady?: () => void): Promise<void>;
   dispose(): void;
 }
 
@@ -49,6 +51,7 @@ export function createPropPresenter(scene: Scene): PropPresenter {
   const loads = new Map<PropAssetId, Promise<AssetContainer>>();
   const anchors: TransformNode[] = [];
   let current = "";
+  let currentLoad: Promise<void> = Promise.resolve();
   let generation = 0;
   let disposed = false;
 
@@ -69,49 +72,61 @@ export function createPropPresenter(scene: Scene): PropPresenter {
     anchors.length = 0;
   };
 
-  const preload = () => {
-    for (const asset of Object.keys(FILES) as PropAssetId[]) {
-      void containerFor(asset).catch(() => {
-        // Ошибку покажет sync при попытке поставить пропс; здесь только прогрев.
-      });
-    }
-  };
+  const count = (location: string, phase: WorldPhase): number =>
+    new Set(propsFor(location, phase).map((placement) => placement.asset)).size;
 
-  const sync = (location: string, phase: WorldPhase) => {
+  const sync = (location: string, phase: WorldPhase, onAssetReady?: () => void): Promise<void> => {
     const key = `${location}@${phase}`;
-    if (key === current) return;
+    if (key === current) return currentLoad;
     current = key;
     const gen = ++generation;
     disposeAll();
+
+    // Одна GLB-модель — один шаг прогресса: панели стен/дверей делят контейнер.
+    const byAsset = new Map<PropAssetId, PropPlacement[]>();
     for (const placement of propsFor(location, phase)) {
-      void containerFor(placement.asset)
+      const list = byAsset.get(placement.asset);
+      if (list) list.push(placement);
+      else byAsset.set(placement.asset, [placement]);
+    }
+
+    const tasks = [...byAsset].map(([asset, placements]) =>
+      containerFor(asset)
         .then((container) => {
           if (disposed || gen !== generation) return;
-          const entries = container.instantiateModelsToScene(undefined, !!placement.tint);
-          const anchor = new TransformNode(`prop:${placement.asset}`, scene);
-          for (const node of entries.rootNodes) node.parent = anchor;
-          if (placement.tint) {
-            const meshes: AbstractMesh[] = [];
-            for (const node of entries.rootNodes) {
-              if (node instanceof AbstractMesh) meshes.push(node);
-              meshes.push(...node.getChildMeshes());
+          for (const placement of placements) {
+            const entries = container.instantiateModelsToScene(undefined, !!placement.tint);
+            const anchor = new TransformNode(`prop:${placement.asset}`, scene);
+            for (const node of entries.rootNodes) node.parent = anchor;
+            if (placement.tint) {
+              const meshes: AbstractMesh[] = [];
+              for (const node of entries.rootNodes) {
+                if (node instanceof AbstractMesh) meshes.push(node);
+                meshes.push(...node.getChildMeshes());
+              }
+              tintMaterials(meshes, placement.tint, { emissive: "black" });
             }
-            tintMaterials(meshes, placement.tint, { emissive: "black" });
+            anchor.position.set(placement.x, placement.y ?? 0, placement.z);
+            anchor.rotation.y = placement.rot ?? 0;
+            if (placement.scale && placement.scale !== 1) anchor.scaling.setAll(placement.scale);
+            anchors.push(anchor);
+            for (const name of placement.hide ?? []) scene.getMeshByName(name)?.setEnabled(false);
           }
-          anchor.position.set(placement.x, placement.y ?? 0, placement.z);
-          anchor.rotation.y = placement.rot ?? 0;
-          if (placement.scale && placement.scale !== 1) anchor.scaling.setAll(placement.scale);
-          anchors.push(anchor);
-          for (const name of placement.hide ?? []) scene.getMeshByName(name)?.setEnabled(false);
+          onAssetReady?.();
         })
         .catch((error: unknown) => {
-          console.error(`prop "${placement.asset}": не загрузился`, error);
-        });
-    }
+          if (disposed || gen !== generation) return;
+          console.error(`prop "${asset}": не загрузился`, error);
+          onAssetReady?.();
+        }),
+    );
+
+    currentLoad = Promise.all(tasks).then(() => {});
+    return currentLoad;
   };
 
   return {
-    preload,
+    count,
     sync,
     dispose() {
       disposed = true;

@@ -84,6 +84,9 @@ export interface CharacterView {
   /** Якорь: позицию/поворот ведёт SceneManager/игровой цикл, модель — внутри. */
   readonly root: TransformNode;
   setLook(look: CharacterLook): void;
+  /** Резолвится, когда модель текущего вида загружена либо загрузка сорвалась
+   *  (тогда остаётся плейсхолдер). Новый setLook() создаёт новый промис. */
+  whenReady(): Promise<void>;
   setMotion(motion: Motion): void;
   /** Повернуть модель по направлению (dx, dz) в мировых координатах. */
   face(dx: number, dz: number): void;
@@ -139,6 +142,7 @@ export function createCharacterView(
   let loadToken = 0;
   let disposed = false;
   let currentKey = "";
+  let ready: Promise<void> = Promise.resolve();
 
   const disposeModel = () => {
     for (const group of groups.values()) group.stop();
@@ -167,7 +171,7 @@ export function createCharacterView(
     disposeModel();
     placeholderMesh.setEnabled(true);
     const preset = PRESETS[next.preset];
-    void LoadAssetContainerAsync(`${BASE_URL}${preset.file}`, scene)
+    ready = LoadAssetContainerAsync(`${BASE_URL}${preset.file}`, scene)
       .then((loaded) => {
         if (disposed || token !== loadToken) {
           loaded.dispose();
@@ -194,6 +198,7 @@ export function createCharacterView(
   return {
     root,
     setLook,
+    whenReady: () => ready,
     setMotion(next) {
       if (motion === next) return;
       motion = next;

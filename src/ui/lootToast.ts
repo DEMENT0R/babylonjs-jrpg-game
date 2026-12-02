@@ -4,6 +4,7 @@ import "./ui.css";
 
 export interface LootToast {
   show(text: string, visibleMs?: number): void;
+  hide(): void;
   dispose(): void;
 }
 
@@ -24,6 +25,11 @@ export function createLootToast(host: HTMLElement = document.body): LootToast {
         timer = undefined;
         root.classList.remove("ui-loot-toast--open");
       }, visibleMs);
+    },
+    hide() {
+      clearTimeout(timer);
+      timer = undefined;
+      root.classList.remove("ui-loot-toast--open");
     },
     dispose() {
       clearTimeout(timer);

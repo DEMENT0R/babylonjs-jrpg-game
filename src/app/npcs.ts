@@ -17,8 +17,12 @@ const ROLE_COLORS: Record<string, string> = {
 const DEFAULT_COLOR = "#9a9a7a";
 
 export interface NpcPresenter {
-  /** Пересобирает НПС под локацию/фазу; повторный вызов с теми же аргументами — no-op. */
-  sync(location: string, phase: number): void;
+  /** Число моделей НПС локации/фазы — шагов прогресса загрузки. */
+  count(location: string, phase: number): number;
+  /** Пересобирает НПС под локацию/фазу; промис резолвится, когда модели всех
+   *  НПС загружены (или упали). Повторный вызов с теми же аргументами возвращает
+   *  тот же промис. onNpcReady — по одному вызову на модель. */
+  sync(location: string, phase: number, onNpcReady?: () => void): Promise<void>;
   /** id ближайшего НПС в радиусе (для интеракции confirm). */
   nearest(x: number, z: number, radius: number): string | undefined;
   /** Корневой узел НПС по id (для позиционирования/подсветки). */
@@ -29,6 +33,7 @@ export interface NpcPresenter {
 export function createNpcPresenter(scene: Scene, content: IContentProvider): NpcPresenter {
   const views = new Map<string, CharacterView>();
   let current = "";
+  let currentLoad: Promise<void> = Promise.resolve();
 
   const disposeAll = () => {
     for (const view of views.values()) view.dispose();
@@ -36,12 +41,13 @@ export function createNpcPresenter(scene: Scene, content: IContentProvider): Npc
   };
 
   return {
-    sync(location, phase) {
+    count: (location, phase) => content.npcsAt(location, phase).length,
+    sync(location, phase, onNpcReady) {
       const key = `${location}@${phase}`;
-      if (key === current) return;
+      if (key === current) return currentLoad;
       current = key;
       disposeAll();
-      content.npcsAt(location, phase).forEach((npc, index) => {
+      const tasks = content.npcsAt(location, phase).map((npc, index) => {
         const spot = npcSpot(location, index);
         if (!spot) throw new Error(`НПС "${npc.id}": нет площадки в локации "${location}"`);
         const view = createCharacterView(scene, `npc:${npc.id}`, npcLook(npc.id), {
@@ -53,7 +59,10 @@ export function createNpcPresenter(scene: Scene, content: IContentProvider): Npc
         // Модель смотрит в +Z; разворот на π — лицом к камере.
         view.root.rotation.y = Math.PI;
         views.set(npc.id, view);
+        return view.whenReady().then(onNpcReady, onNpcReady);
       });
+      currentLoad = Promise.all(tasks).then(() => {});
+      return currentLoad;
     },
     nearest(x, z, radius) {
       let best: { id: string; d2: number } | undefined;
@@ -67,6 +76,7 @@ export function createNpcPresenter(scene: Scene, content: IContentProvider): Npc
     dispose() {
       disposeAll();
       current = "";
+      currentLoad = Promise.resolve();
     },
   };
 }

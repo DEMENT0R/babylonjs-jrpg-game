@@ -38,6 +38,7 @@ import { createTitleScreen } from "../ui/titleScreen";
 import { createDialogBox } from "../ui/dialogBox";
 import { createHud } from "../ui/hud";
 import { createInteractHint } from "../ui/interactHint";
+import { createLoadingScreen } from "../ui/loadingScreen";
 import { createLocationLabel } from "../ui/locationLabel";
 import { createLootToast } from "../ui/lootToast";
 import { createPauseMenu } from "../ui/menu";
@@ -65,7 +66,13 @@ declare global {
       engineInfo(): { fps: number; dtMs: number };
       /** Отладочный запуск боя: id врага из контента. */
       fight(enemyId: string): void;
-      ui(): { dialog: boolean; menu: boolean; select: boolean; battle: boolean };
+      ui(): {
+        dialog: boolean;
+        menu: boolean;
+        select: boolean;
+        battle: boolean;
+        loading: boolean;
+      };
       /** Отладочный переход в локацию (для ручной проверки). */
       goto(location: string): void;
       /** Снимок сейва (диагностика в консоли). */
@@ -141,10 +148,10 @@ manager.enter(store.get().location, { x: store.get().pos[0]!, z: store.get().pos
 
 const npcPresenter = createNpcPresenter(scene, content);
 const propPresenter = createPropPresenter(scene);
-propPresenter.preload();
 const containerPresenter = createContainerPresenter(scene, content);
 const lootToast = createLootToast(); // найденное в контейнерах; живёт до перезагрузки
 const locationLabel = createLocationLabel(); // название локации в углу, 10 с
+const loader = createLoadingScreen(); // ресурсы текущего уровня
 createHud(store); // живёт до перезагрузки страницы
 const dialog = createDialogBox({ content, store, typeMs: readTextSpeed() });
 
@@ -332,7 +339,15 @@ store.subscribe((state) => {
 });
 
 window.addEventListener("keydown", (e) => {
-  if (e.repeat || dialog.isOpen() || menu.isOpen() || select.isOpen() || title.isOpen() || battle) {
+  if (
+    e.repeat ||
+    dialog.isOpen() ||
+    menu.isOpen() ||
+    select.isOpen() ||
+    title.isOpen() ||
+    loader.isOpen() ||
+    battle
+  ) {
     return;
   }
   if (e.code === "KeyT") {
@@ -355,6 +370,7 @@ window.__jrpg = {
     menu: menu.isOpen(),
     select: select.isOpen(),
     battle: battle !== null,
+    loading: loader.isOpen(),
   }),
   goto: (location) => manager.enter(location),
   save: () => store.get(),
@@ -367,6 +383,7 @@ function modalOpen(): boolean {
     select.isOpen() ||
     title.isOpen() ||
     changelog.isOpen() ||
+    loader.isOpen() ||
     battle !== null
   );
 }
@@ -376,12 +393,61 @@ let visitCheckedLocation = "";
 let lastLabeledLocation = "";
 let lastPlayerX = store.get().pos[0]!;
 let lastPlayerZ = store.get().pos[1]!;
+let loadedKey = "";
+let loadingKey = "";
+let loadToken = 0;
+
+/** Загрузить GLB-ресурсы локации и держать ввод заблокированным до готовности.
+ *  Токен отбрасывает результат, если за время загрузки локация/фаза сменились. */
+function startLevelLoad(location: string, phase: WorldPhase): void {
+  const key = `${location}@${phase}`;
+  const token = ++loadToken;
+  loadingKey = key;
+  const total = propPresenter.count(location, phase) + npcPresenter.count(location, phase) + 1;
+  let done = 0;
+  const step = (): void => {
+    if (token !== loadToken) return;
+    done = Math.min(total, done + 1);
+    loader.setProgress(done, total);
+  };
+  locationLabel.hide();
+  lootToast.hide();
+  loader.show(getLocation(location)?.name ?? location, total);
+  void (async () => {
+    try {
+      await Promise.all([
+        propPresenter.sync(location, phase, step),
+        npcPresenter.sync(location, phase, step),
+        hero.whenReady().then(step, step),
+      ]);
+    } catch (error) {
+      // Ошибка не должна запирать игрока: плейсхолдеры остаются, лоадер закрывается.
+      console.error(`локация "${location}": ресурсы не загрузились`, error);
+    } finally {
+      if (token !== loadToken) return;
+      loadingKey = "";
+      loadedKey = key;
+      loader.hide();
+    }
+  })();
+}
 
 const gamepad = createGamepadDriver(input, (action) => {
   if (modalOpen()) emitUiAction(action);
 });
 
 startGameLoop(engine, scene, input, (dt) => {
+  const state = store.get();
+  const key = `${state.location}@${state.worldPhase}`;
+  if (key !== loadedKey && key !== loadingKey) startLevelLoad(state.location, state.worldPhase);
+  if (loader.isOpen()) {
+    touch?.setActive(false);
+    hero.setMotion("idle");
+    hero.tick(dt);
+    interactHint.hide();
+    return;
+  }
+
   const modalWasOpen = modalOpen();
   gamepad.poll(navigator.getGamepads?.() ?? []);
   touch?.setActive(!modalWasOpen);
@@ -395,14 +461,11 @@ startGameLoop(engine, scene, input, (dt) => {
     return;
   }
 
-  const state = store.get();
   // Название локации при каждом входе: 10 с, затем плавно скрывается.
   if (state.location !== lastLabeledLocation) {
     lastLabeledLocation = state.location;
     locationLabel.show(getLocation(state.location)?.name ?? state.location);
   }
-  npcPresenter.sync(state.location, state.worldPhase);
-  propPresenter.sync(state.location, state.worldPhase);
   containerPresenter.sync(state);
   if (modalOpen()) {
     if (battle) battleStage.tick(dt);

@@ -490,9 +490,35 @@
 
 .ui-menu__row-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
   grid-row: 1 / span 2;
+}
+
+/* Настройки: кнопки-варианты в одной строке справа от подписи и значения. */
+.ui-menu__row--setting .ui-menu__row-actions {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+@media (max-width: 720px) {
+  .ui-menu__row--setting {
+    grid-template-columns: 1fr;
+  }
+
+  .ui-menu__row--setting .ui-menu__row-value {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .ui-menu__row--setting .ui-menu__row-actions {
+    grid-column: 1;
+    grid-row: 3;
+    justify-content: flex-start;
+    max-width: none;
+  }
 }
 
 .ui-menu__section {

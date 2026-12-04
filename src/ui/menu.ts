@@ -516,27 +516,27 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
     const els: HTMLElement[] = [];
     const graphics = readGraphicsSettings();
 
-    /** Заголовок настройки + строка на каждый вариант (текущий отмечен кнопкой). */
-    const choiceRows = <T extends string>(
+    /** Одна строка на настройку: подпись, текущее значение и кнопки-варианты. */
+    const settingRow = <T>(
       title: string,
+      hint: string,
       current: T,
       values: readonly T[],
       label: (value: T) => string,
-      detail: (value: T) => string,
       pick: (value: T) => void,
-    ): HTMLElement[] => {
-      const result: HTMLElement[] = [headerRow(title)];
-      for (const value of values) {
-        const selected = value === current;
+    ): HTMLElement => {
+      const buttons = values.map((value) => {
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "ui-button" + (selected ? " ui-button--primary" : "");
-        button.textContent = selected ? "Выбрано" : "Выбрать";
+        button.className = "ui-button" + (value === current ? " ui-button--primary" : "");
+        button.textContent = label(value);
         button.addEventListener("click", () => {
           if (shown) pick(value);
         });
-        result.push(row(label(value), detail(value), [button]));
-      }
+        return button;
+      });
+      const result = row(title, hint, buttons);
+      result.classList.add("ui-menu__row--setting");
       return result;
     };
 
@@ -549,39 +549,37 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
     };
 
     els.push(
-      ...choiceRows(
+      settingRow(
         "Качество графики",
+        `${Math.round(GRAPHICS_QUALITY_PRESETS[graphics.quality].renderScale * 100)}% буфера`,
         graphics.quality,
         GRAPHICS_QUALITIES,
         (value) => GRAPHICS_QUALITY_PRESETS[value].label,
-        (value) => `рендер ${Math.round(GRAPHICS_QUALITY_PRESETS[value].renderScale * 100)}%`,
         (value) =>
           applyGraphics(
             { quality: value },
             `Качество графики: ${GRAPHICS_QUALITY_PRESETS[value].label.toLowerCase()}`,
           ),
       ),
-      ...choiceRows(
+      settingRow(
         "Тени",
+        graphics.shadows === "off"
+          ? "без просчёта"
+          : `${SHADOW_PRESETS[graphics.shadows].mapSize} px`,
         graphics.shadows,
         SHADOW_QUALITIES,
-        (value) => SHADOW_PRESETS[value].label,
-        (value) =>
-          value === "off"
-            ? "без просчёта"
-            : `карта ${SHADOW_PRESETS[value].mapSize}×${SHADOW_PRESETS[value].mapSize}`,
+        (value) => (value === "off" ? "Выкл" : SHADOW_PRESETS[value].label),
         (value) =>
           applyGraphics({ shadows: value }, `Тени: ${SHADOW_PRESETS[value].label.toLowerCase()}`),
       ),
-      ...choiceRows(
+      settingRow(
         "Освещение",
+        graphics.lighting === "auto"
+          ? "по слоту времени"
+          : `свет ×${LIGHTING_PRESETS[graphics.lighting].ambient}`,
         graphics.lighting,
         LIGHTING_MODES,
-        (value) => LIGHTING_PRESETS[value].label,
-        (value) =>
-          value === "auto"
-            ? "яркость по слоту времени"
-            : `свет ×${LIGHTING_PRESETS[value].ambient}`,
+        (value) => (value === "auto" ? "Авто" : LIGHTING_PRESETS[value].label),
         (value) =>
           applyGraphics(
             { lighting: value },
@@ -602,22 +600,28 @@ export function createPauseMenu(opts: PauseMenuOptions): PauseMenu {
       setMessage(`Тач-управление: ${next ? "вкл" : "выкл"}`);
       renderPane("settings");
     });
-    els.push(row("Тач-управление", touchOn ? "включено" : "выключено", [touchToggle]));
-    els.push(headerRow("Скорость текста диалога"));
+    const touchRow = row("Тач-управление", touchOn ? "включено" : "выключено", [touchToggle]);
+    touchRow.classList.add("ui-menu__row--setting");
+    els.push(touchRow);
+
     const current = readTextSpeed();
-    for (const step of TEXT_SPEED_STEPS) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "ui-button" + (step.ms === current ? " ui-button--primary" : "");
-      button.textContent = step.ms === current ? "Выбрано" : "Выбрать";
-      button.addEventListener("click", () => {
-        writeTextSpeed(step.ms);
-        opts.onTextSpeedChange(step.ms);
-        setMessage(`Скорость текста: ${step.label.toLowerCase()}`);
-        renderPane("settings");
-      });
-      els.push(row(step.label, `${step.ms} мс/символ`, [button]));
-    }
+    const currentStep =
+      TEXT_SPEED_STEPS.find((step) => step.ms === current) ?? TEXT_SPEED_STEPS[0]!;
+    els.push(
+      settingRow(
+        "Скорость текста",
+        `${current} мс/символ`,
+        currentStep,
+        TEXT_SPEED_STEPS,
+        (step) => step.label,
+        (step) => {
+          writeTextSpeed(step.ms);
+          opts.onTextSpeedChange(step.ms);
+          setMessage(`Скорость текста: ${step.label.toLowerCase()}`);
+          renderPane("settings");
+        },
+      ),
+    );
     return els;
   }
 

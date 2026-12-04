@@ -4,6 +4,7 @@
 import type { ExitDef, LocationDef, SolidBox } from "../../types";
 import { slotsToEvening, slotsToMorning } from "../../core/time";
 import { advanceTime } from "../../systems/effects";
+import { maxHp } from "../../systems/stats";
 import {
   boxMesh,
   doorMesh,
@@ -44,13 +45,14 @@ export const apartment: LocationDef = {
   ] satisfies ExitDef[],
   interacts: [
     {
-      // Кровать: сон до следующего утра (день 1 → день 2 → день 3).
+      // Кровать: сон до следующего утра (день 1 → день 2 → день 3) и полное HP.
       at: { x: -7.5, z: -4.1, r: 1.5 },
       label: "Твоя кровать — поспать до утра",
       onConfirm: (ctx) => {
-        ctx.store.update((draft) =>
-          advanceTime(draft, ctx.content, slotsToMorning(draft.time.slot)),
-        );
+        ctx.store.update((draft) => {
+          advanceTime(draft, ctx.content, slotsToMorning(draft.time.slot));
+          draft.hero.hp = maxHp(draft);
+        });
       },
     },
     {
